@@ -4,6 +4,12 @@ All notable changes to Dovetail are recorded here. The project follows [Semantic
 rule ids are stable, the shape schema changes only with a new schema id, and the runtime's exported API follows
 semver.
 
+## [0.7.2] - 2026-11-30
+
+### Fixed
+
+- Try again on a crashed `Boundary` keeps keyboard focus. When the retry fails again, focus moves to the new card's Try again button; when it succeeds, focus moves to the restored part's root element, which takes `tabindex="-1"` until it loses focus. Focus moves only when it was inside the card when Try again was pressed and nothing else took it afterwards, so a part that crashes on its own never moves focus.
+
 ## [0.7.1] - 2026-11-30
 
 ### Fixed

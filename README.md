@@ -122,7 +122,7 @@ A panel built from many parts wraps each part in a `Boundary` named by the part'
 ```
 
 - When contained fusion replaced the part, `runtime.contained` has an entry for its name and the boundary renders a warning `Failure` card instead of the fallback: role `status`, `data-health="contained"`, the stage and the reason the fuse recorded, and no retry.
-- When the part throws while rendering, the boundary renders a danger `Failure` card with Try again: role `alert`, `data-health="crashed"`. In an embed it raises the host event `dovetail-boundary-error` with `{name, message}`, and a development build logs `D-RUN-009`.
+- When the part throws while rendering, the boundary renders a danger `Failure` card with Try again: role `alert`, `data-health="crashed"`. Pressing Try again from the keyboard keeps focus: on the new Try again when the part fails again, on the part's root when it recovers. In an embed it raises the host event `dovetail-boundary-error` with `{name, message}`, and a development build logs `D-RUN-009`.
 - `fallback`, `crashed` and `contained` are attributes spread onto the card, so a host can keep its own hooks, such as `data-cutout` or `data-state`, on whatever replaces the part.
 - Errors thrown in event handlers or after an `await` are not render errors, and a boundary does not catch them.
 

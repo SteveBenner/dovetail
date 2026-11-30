@@ -1613,7 +1613,10 @@ components:
     data-health contained) with that entry's stage and reason, no retry, and never renders its children. Otherwise it
     renders its children inside a svelte boundary; a render error shows a danger Failure (role alert, data-health
     crashed) with Try again, raises the host event dovetail-boundary-error with {name, message} and logs D-RUN-009 in
-    development. Errors in event handlers and after an await are not caught.
+    development. Errors in event handlers and after an await are not caught. Try again keeps keyboard focus: when focus
+    was inside the card and nothing takes it after the retry, a card that fails again gets focus on its Try again
+    button, and a restored part's root element gets focus with tabindex -1 until it blurs. A crash with no retry never
+    moves focus.
 - name: Failure
   props:
     name: string
