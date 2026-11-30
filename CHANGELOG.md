@@ -4,6 +4,12 @@ All notable changes to Dovetail are recorded here. The project follows [Semantic
 rule ids are stable, the shape schema changes only with a new schema id, and the runtime's exported API follows
 semver.
 
+## [0.7.3] - 2026-11-30
+
+### Fixed
+
+- The HTTP transport works on a page served over plain HTTP from a non-local address. Its `X-Request-Id` came from `crypto.randomUUID()`, which browsers expose only in a secure context, so on such a page every module call threw `TypeError: crypto.randomUUID is not a function` and each part showed it as its error. The id now uses `crypto.randomUUID()` when present and otherwise a version 4 UUID from `crypto.getRandomValues()`, which every context has.
+
 ## [0.7.2] - 2026-11-30
 
 ### Fixed

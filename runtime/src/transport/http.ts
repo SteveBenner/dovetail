@@ -3,6 +3,15 @@ import { runtime } from '../shell/state.svelte.js';
 import { validate } from '../validate/jsonschema.js';
 import type { CallOptions, CommonErrorCode, Result, ServerEventMessage, Transport } from '../types.js';
 
+export function requestId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export interface BreakerOptions {
   failures: number;
   cooldown_ms: number;
@@ -193,7 +202,7 @@ export function createHttpTransport(options: HttpTransportOptions = {}): Transpo
         headers: {
           'Content-Type': 'application/json',
           'X-Dovetail-Contract': `${module}@${callOptions.contract_version}`,
-          'X-Request-Id': crypto.randomUUID(),
+          'X-Request-Id': requestId(),
           'Accept-Language': runtime.locale
         },
         body: JSON.stringify(input),
