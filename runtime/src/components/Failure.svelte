@@ -114,7 +114,8 @@
     grid-row: 2;
     margin: 0;
     display: flex;
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
     min-inline-size: 0;
     font-family: var(--family-mono);
     font-size: var(--type-xs);
@@ -129,10 +130,14 @@
     flex: none;
   }
   .dt-failure__reason {
+    flex: 1 1 auto;
     min-inline-size: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .dt-failure__extra {
     grid-column: 2 / 4;

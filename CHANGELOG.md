@@ -4,6 +4,12 @@ All notable changes to Dovetail are recorded here. The project follows [Semantic
 rule ids are stable, the shape schema changes only with a new schema id, and the runtime's exported API follows
 semver.
 
+## [0.7.1] - 2026-11-30
+
+### Fixed
+
+- A `Failure` card shows its reason on up to three wrapped lines instead of cutting it to one line with an ellipsis. A build failure's reason begins with the compiler's name and the file path, so the single line hid the message that says what is wrong; the full text stays in the card's `title`.
+
 ## [0.7.0] - 2026-11-30
 
 ### Added

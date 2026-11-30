@@ -126,7 +126,7 @@ A panel built from many parts wraps each part in a `Boundary` named by the part'
 - `fallback`, `crashed` and `contained` are attributes spread onto the card, so a host can keep its own hooks, such as `data-cutout` or `data-state`, on whatever replaces the part.
 - Errors thrown in event handlers or after an `await` are not render errors, and a boundary does not catch them.
 
-`Failure` is exported too, for a host that wants the same card elsewhere: props `name`, `message`, `tone` (`danger` or `warning`), `stage`, `title`, `retry` and `retryLabel`. Below a 400px card width its action moves to its own row.
+`Failure` is exported too, for a host that wants the same card elsewhere: props `name`, `message`, `tone` (`danger` or `warning`), `stage`, `title`, `retry` and `retryLabel`. Below a 400px card width its action moves to its own row, and the reason wraps to at most three lines.
 
 ## Host stylesheet and optional tokens
 
