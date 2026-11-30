@@ -159,30 +159,34 @@
     width: 100%;
     height: calc(var(--space-1) * 8);
     padding-inline: var(--space-3);
-    background: var(--surface);
+    background: var(--surface-2);
     border: 1px solid var(--border-strong);
     border-radius: var(--corner-md);
     color: var(--text);
     font-family: var(--family-sans);
     font-size: var(--type-sm);
     cursor: pointer;
+    transition: border-color var(--motion-fast) var(--motion-ease);
+  }
+  .dt-select-trigger :global(svg) {
+    color: var(--text-dim);
   }
   .dt-select-trigger:hover {
-    border-color: var(--text-faint);
+    border-color: var(--text-dim);
   }
   .dt-select-trigger:focus-visible {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    border-color: var(--focus, var(--accent));
+    outline: 2px solid var(--focus, var(--accent));
+    outline-offset: 1px;
   }
   .dt-select-listbox {
     position: fixed;
-    background: var(--surface-3);
-    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    border: none;
     border-radius: var(--corner-md);
     box-shadow: var(--elevation-md);
     padding: var(--space-1);
-    max-height: calc(var(--space-1) * 70);
+    max-height: calc(var(--space-1) * 72);
     overflow: auto;
   }
   .dt-select-option {
@@ -197,7 +201,7 @@
     cursor: pointer;
   }
   .dt-select-option--active {
-    background: var(--surface-2);
+    background: var(--surface-3);
   }
   .dt-select-option :global(svg) {
     color: var(--accent);

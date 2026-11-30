@@ -35,6 +35,14 @@ module Dovetail
       Array(vocabulary(path)["host_vars"]).dup
     end
 
+    def optional_host_vars(path = nil)
+      Array(vocabulary(path)["optional_host_vars"]).dup
+    end
+
+    def optional_keys(path = nil)
+      optional_host_vars(path).map { |name| name.sub(/\A--/, "") }
+    end
+
     def theme_keys(path = nil)
       (css_vars(path) + host_vars(path)).map { |name| name.sub(/\A--/, "") }
     end

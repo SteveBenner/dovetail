@@ -44,11 +44,16 @@
     gap: var(--space-1);
   }
   .dt-stat__label {
+    font-family: var(--label-family, var(--family-sans));
     font-size: var(--type-xs);
-    font-weight: var(--weight-medium);
+    line-height: var(--type-xs-leading);
+    font-weight: var(--weight-semibold);
+    text-transform: var(--label-transform, none);
+    letter-spacing: var(--label-tracking, 0em);
     color: var(--text-dim);
   }
   .dt-stat__value {
+    font-family: var(--numeric-family, var(--family-sans));
     font-size: var(--type-2xl);
     line-height: var(--type-2xl-leading);
     font-weight: var(--weight-semibold);
@@ -58,6 +63,7 @@
   .dt-stat__unit {
     margin-left: var(--space-1);
     font-size: var(--type-sm);
+    line-height: var(--type-sm-leading);
     color: var(--text-dim);
   }
   .dt-stat__trend {

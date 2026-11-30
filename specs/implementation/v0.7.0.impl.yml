@@ -1,0 +1,377 @@
+schema: rstack.blueprint/v1
+task: dovetail-0.7.0-polish-and-boundaries
+version: 0.7.0
+builds_on: >-
+  Dovetail 0.6.0 (blueprint ~/github/foss/.dovetail-wt/contain/specs/implementation/v0.6.0.impl.yml): contained
+  fusion, the typecheck mode, CLI details, argv launches, and the contained parts handed to the runtime as the
+  read-only runtime.contained exported from @dovetail/runtime/internal. Start this release from the v0.6.0 tag (rebase
+  branch design/pagani-polish onto it first); nothing here starts before 0.6.0 is tagged.
+effort: max (frontend design by the designer, who reviews the rendered result in the first consumer after integration)
+intent: >-
+  A host app that composes panels from parts written by many different authors needs two things 0.6.0 does not give
+  it. First, the runtime components and shell should look finished in any theme, read their colours, type roles and
+  the primary action's treatment from theme tokens, and expose a few custom properties so a host can adapt a
+  component placed inside its own framing. Second, a broken part must be visible as a broken part, and only that
+  part: one that throws during render must not take the whole module panel down, and one that 0.6.0 contained at fuse
+  time must say so instead of passing for its fallback. This release restyles every component and the shell, adds
+  optional theme tokens, a Boundary that a host puts around each part (it renders a warning Failure card from
+  runtime.contained for a contained part, and a danger Failure card with Try again when the part throws), a shell_css
+  seam that folds a host stylesheet into app.css for both the page build and the embed, and default font families for
+  Tailwind's preflight. Button's default variant becomes secondary. Prop APIs stay otherwise backward compatible.
+  Where this file is silent, stop and report instead of choosing.
+harness: claude-code
+worker: { model: sonnet, effort: medium, definition: coding-worker }
+repository: ~/github/foss/.dovetail-wt/pagani-polish (branch design/pagani-polish, rebased onto v0.6.0 before work starts; GitHub SteveBenner/dovetail, public, AGPL)
+
+decided:
+  Q1: Button with no variant renders secondary (decided by the maintainer, 2026-11-30). Built here unconditionally.
+
+shared_files_with_0_6_0: >-
+  0.6.0 also changes lib/dovetail/config.rb, lib/dovetail/fuse.rb, the shell's boot state (runtime/src/types.ts,
+  runtime/src/shell/state.svelte.ts or DovetailShell.svelte, and runtime/src/internal.ts), README.md, CHANGELOG.md,
+  VERSION, lib/dovetail/version.rb, runtime/package.json and specs/dovetail.spec.yml. Every slice that touches one of
+  those files works on the rebased branch and reads 0.6.0's version of the file before editing. Boundary reads
+  runtime.contained only; it never writes it and changes nothing in how 0.6.0 stores it.
+
+read_first:
+  - AGENTS.md, README.md, CHANGELOG.md (0.6.0 entry), specs/dovetail.spec.yml (css model, components, non_goals, contain)
+  - specs/implementation/v0.6.0.impl.yml after the rebase (what contained.json, the registry's contained field and runtime.contained hold)
+  - lib/dovetail/tokens.rb, lib/dovetail/tokens/vocabulary.yml, lib/dovetail/shape/checker.rb (css_token_violation, check_css_rules), lib/dovetail/shape/components.yml
+  - lib/dovetail/config.rb, lib/dovetail/fuse.rb (themes_step, embed_entry_source, the 0.6.0 staging), lib/dovetail/fuse/tailwind.rb (entry_css)
+  - runtime/src/components/*.svelte, runtime/src/shell/*.svelte, runtime/src/shell/state.svelte.ts, runtime/src/internal.ts, runtime/src/index.ts, runtime/src/i18n/messages/en-US.json, runtime/src/i18n/t.ts
+
+constraints:
+  - Public repository. Every example, fixture, id and string you add is synthetic (ids like orders.lookup, names like Example part). Nothing from any course, any author of parts, or any private workspace.
+  - No comments in any file (only shebangs and frozen_string_literal magic comments survive). No attribution. No tests and no test fixtures; verify on scratch applications with the real CLI and headless Chrome.
+  - Delete nothing outside your scratch directory; never rm -r, git clean or find -delete. Run no git write; the primary commits.
+  - The shape checker keeps running on Ruby 2.6.10 with no Node and reads only YAML at check time. External processes launch with argv arrays (0.6.0's rule).
+  - American English. No dashes used as punctuation in any visible string.
+  - Any server you start binds 127.0.0.1 on a port the primary names; never port 7400.
+
+invariants:
+  - Every class name, data-* attribute, role, id, aria-* attribute and accessible name a component renders today stays. Select keeps data-testid, aria-label and id on its trigger button. Tooltip stays hover and focus driven. Buttons stay clickable by data-testid through ...rest.
+  - Every prop of every component keeps its name, type and meaning; additions only. The one changed default is Button's variant (primary to secondary). UnavailableState keeps rendering no retry button even when retry is passed (only the automatic countdown with retry_after_s).
+  - Every vocabulary token stays required and keeps its name; theme files written for 0.6.0 still fuse, and every new token is optional with a fallback inside the component.
+  - Without contain, fuse output stays as 0.6.0 produces it apart from the shell_css import lines (only when shell_css is set) and the two default-family lines.
+  - Unlayered scoped component styles. Do not wrap component styles in @layer; hosts adapt components through the custom properties listed here.
+  - "Border or shadow, never both, on one element: resting surfaces (cards, inputs) take a 1px border; floating surfaces (listbox, tooltip, popover, menu, modal, drawer, toast) take only an elevation token."
+  - Every interactive element shows focus with `outline: 2px solid var(--focus, var(--accent))` and outline-offset 2px (1px for text inputs and the Select trigger, -2px for table rows and tabs); no box-shadow halos.
+  - Spacing, sizes and radii come from tokens on the 4px grid; the space-1_5 and space-0_5 steps are not used by any component after this release.
+  - Every transition uses var(--motion-fast) or var(--motion-base) with var(--motion-ease); every animation uses a duration built from the motion tokens and var(--motion-ease); all of it is still for prefers-reduced-motion (DovetailShell zeroes the motion tokens).
+
+slices:
+  - id: tokens-and-fuse
+    title: Optional host tokens, the shell_css seam, Tailwind default families
+    parallel_with: [components, shell-and-boundaries]
+    owns_paths: [lib/dovetail/tokens.rb, lib/dovetail/tokens/vocabulary.yml, lib/dovetail/shape/checker.rb, lib/dovetail/config.rb, lib/dovetail/fuse.rb, lib/dovetail/fuse/tailwind.rb]
+    rebase_note: config.rb and fuse.rb carry 0.6.0's contain, typecheck and staging code; add the shell_css key and call-site changes beside it without moving any of it.
+    vocabulary: >-
+      Add a top-level key optional_host_vars to vocabulary.yml with exactly these names, in this order: --focus,
+      --label-transform, --label-tracking, --label-family, --numeric-family, --primary-bg, --primary-fg,
+      --primary-border, --primary-bg-hover, --primary-fg-hover. They are not required in a theme (themes_step keeps
+      checking only theme_keys). Add Tokens.optional_keys returning them without the leading dashes. The shape checker's
+      css_token_violation accepts var() of an optional key exactly as it accepts a theme key.
+    shell_css: >-
+      dovetail.yml gains an optional key shell_css, a path or a list of paths relative to the project root, default
+      none. Config#shell_css returns absolute paths of the source files (the shell is never staged, with or without
+      contain) and fails with D-CON-002 when a listed file does not exist. Tailwind.entry_css takes a shell_css: keyword
+      (default []) and emits one `@import "<absolute path>";` per file on the lines directly after `@import
+      "tailwindcss";` and before the first @source line, in the listed order, for live: false and live: true. Every
+      call site of entry_css passes the configured list, so the page build, the embed build (app.css?inline), live
+      builds and contained builds all carry it.
+    default_families: >-
+      In the @theme inline block of entry_css, after --font-mono, add `--default-font-family: var(--family-sans);` and
+      `--default-mono-font-family: var(--family-mono);` so Tailwind's preflight stops emitting its literal font stacks.
+    acceptance:
+      - A synthetic scratch app with shell_css pointing at a stylesheet that declares `@layer host;` and one rule inside it fuses, with and without contain; app.css lists the import directly after the Tailwind import; the built page and the embed bundle both contain the rule; the layer order in the built CSS is theme, base, components, utilities, host.
+      - The same app without shell_css fuses exactly as under 0.6.0 apart from the two default-family lines.
+      - "The shape checker accepts `color: var(--focus)` and `text-transform: var(--label-transform)` in a panel style block and still refuses `var(--made-up)`."
+      - No literal `ui-sans-serif` or `ui-monospace` stack appears in the built CSS.
+
+  - id: components
+    title: Restyle every runtime component
+    parallel_with: [tokens-and-fuse, shell-and-boundaries]
+    owns_paths:
+      - runtime/src/components/Button.svelte
+      - runtime/src/components/IconButton.svelte
+      - runtime/src/components/Badge.svelte
+      - runtime/src/components/Card.svelte
+      - runtime/src/components/Stat.svelte
+      - runtime/src/components/Table.svelte
+      - runtime/src/components/Select.svelte
+      - runtime/src/components/Tabs.svelte
+      - runtime/src/components/Tooltip.svelte
+      - runtime/src/components/Field.svelte
+      - runtime/src/components/TextInput.svelte
+      - runtime/src/components/NumberInput.svelte
+      - runtime/src/components/Checkbox.svelte
+      - runtime/src/components/Switch.svelte
+      - runtime/src/components/Skeleton.svelte
+      - runtime/src/components/EmptyState.svelte
+      - runtime/src/components/ErrorState.svelte
+      - runtime/src/components/UnavailableState.svelte
+      - runtime/src/components/View.svelte
+      - runtime/src/components/States.svelte
+      - runtime/src/components/Overlay.svelte
+    rebase_note: 0.6.0 changes no component; these files are this slice's alone.
+    shared:
+      focus: "outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px"
+      label_role: >-
+        font-family var(--label-family, var(--family-sans)); font-size var(--type-xs); line-height
+        var(--type-xs-leading); font-weight var(--weight-semibold); text-transform var(--label-transform, none);
+        letter-spacing var(--label-tracking, 0em); color var(--text-dim)
+      primary_tokens: >-
+        background var(--primary-bg, var(--accent)); color var(--primary-fg, var(--accent-contrast)); border-color
+        var(--primary-border, var(--primary-bg, var(--accent))); hover background var(--primary-bg-hover,
+        var(--accent-hover)), color var(--primary-fg-hover, var(--accent-contrast)), border-color
+        var(--primary-bg-hover, var(--accent-hover))
+      remove_everywhere: The :active translateY press, every `0 0 0 3px` focus halo, every border declared together with a box-shadow on the same element, every literal duration, every `linear` or `ease-in-out` easing.
+    changes:
+      Button:
+        - The default of variant becomes 'secondary'; the Props type is unchanged.
+        - .dt-button keeps inline-flex, gap var(--space-2), 1px transparent border, radius var(--corner-md), family sans, weight medium, nowrap; transitions background-color, border-color and color only.
+        - Sizes. md height calc(var(--space-1) * 8), sm height calc(var(--space-1) * 7); both padding-inline var(--space-3), font var(--type-sm) on var(--type-sm-leading).
+        - primary uses the primary tokens (shared.primary_tokens), so a theme can make it filled or outlined.
+        - "secondary: background var(--surface-3); color var(--text); border-color transparent; hover background color-mix(in srgb, var(--surface-3) 88%, var(--text))."
+        - "ghost: background transparent; color var(--text-dim); hover background var(--surface-3), color var(--text)."
+        - "danger: background var(--danger); color var(--danger-contrast); border-color var(--danger); hover background color-mix(in srgb, var(--danger) 88%, var(--text))."
+        - "Pressed or expanded: .dt-button--secondary and .dt-button--ghost with aria-pressed='true' or aria-expanded='true' take background var(--surface-3) and color var(--text)."
+        - "aria-disabled='true': background var(--surface-3); color var(--text-dim); border-color transparent; cursor not-allowed; no hover change."
+        - "Loading bar: animation dt-button-loading calc(var(--motion-slow) * 4) var(--motion-ease) infinite; keep the reduced-motion static bar."
+        - focus per shared.focus. Delete the :active transform.
+      IconButton: Same size grammar as Button md (32 by 32), the same secondary and ghost colours, shared focus, no other change.
+      Badge:
+        - Height calc(var(--space-1) * 5), padding-inline var(--space-2), radius var(--corner-full), font var(--type-xs) on var(--type-xs-leading), weight medium, tabular-nums, no border.
+        - Tones success, warning, danger, info. background color-mix(in srgb, var(--<tone>) 14%, transparent); color var(--<tone>).
+        - neutral. background var(--surface-3); color var(--text-dim).
+      Card:
+        - "background var(--card-bg, var(--surface-2)); border 1px solid var(--card-border, var(--border)); border-radius var(--card-radius, var(--corner-lg)); padding var(--card-padding, var(--space-4)); display flex; flex-direction column; gap var(--space-3)."
+        - Title. var(--type-sm) on its leading, weight semibold, color var(--text), margin 0 (the gap replaces margin-bottom).
+        - Tones accent, warning and danger. Drop the inset top shadow. border-color becomes color-mix(in srgb, var(--<tone>) 50%, var(--card-border, var(--border))) (accent uses var(--accent)).
+      Stat:
+        - Column, gap var(--space-1). Label takes shared.label_role.
+        - Value. var(--type-2xl) on var(--type-2xl-leading), weight semibold, font-family var(--numeric-family, var(--family-sans)), tabular-nums, color var(--text).
+        - Unit. var(--type-sm), color var(--text-dim). Trend icons keep their visually hidden text.
+      Table:
+        - "Wrapper: overflow-x auto, unchanged."
+        - "Head cells: shared.label_role; padding var(--space-2) var(--space-3); background var(--table-head-bg, var(--surface-2)); border-bottom 1px solid var(--border); sticky top 0 as today; the sort button inherits the label role and shows shared focus."
+        - "Body cells: font var(--type-sm) on var(--type-sm-leading); padding var(--space-1) var(--space-3); border-bottom 1px solid var(--border); last row no border; right-aligned and formatted columns tabular as today."
+        - "Rows: hover background color-mix(in srgb, var(--surface-3) 50%, transparent); focus-visible outline 2px solid var(--focus, var(--accent)) with offset -2px."
+        - ROW_HEIGHT becomes 28 and every virtualized body row has height 28px, so the cockpit row height holds in both modes; MAX_HEIGHT stays 480.
+      Select:
+        - "Trigger: height calc(var(--space-1) * 8); padding-inline var(--space-3); gap var(--space-2); background var(--surface-2); border 1px solid var(--border-strong); radius var(--corner-md); font var(--type-sm); color var(--text); chevron 16px in var(--text-dim)."
+        - "Trigger hover: border-color var(--text-dim). focus-visible: border-color var(--focus, var(--accent)); outline 2px solid var(--focus, var(--accent)); outline-offset 1px."
+        - "Listbox: background var(--surface-2); no border; box-shadow var(--elevation-md); radius var(--corner-md); padding var(--space-1); max-height calc(var(--space-1) * 72)."
+        - "Option: height calc(var(--space-1) * 8); padding-inline var(--space-2); radius var(--corner-sm); active background var(--surface-3); the check icon in var(--accent)."
+        - Keep data-testid, aria-label and id on the trigger.
+      Tooltip: background var(--surface-2); color var(--text); no border; box-shadow var(--elevation-md); radius var(--corner-sm); padding var(--space-1) var(--space-2); font var(--type-xs) on its leading; max-width calc(var(--space-1) * 60). Behaviour unchanged.
+      Tabs: tablist border-bottom 1px solid var(--border); tab height calc(var(--space-1) * 9), gap var(--space-4), font var(--type-sm) medium, color var(--text-dim); hover and active color var(--text); active underline 2px var(--accent) on the tablist's bottom edge; shared focus with offset -2px.
+      Field: Column with gap var(--space-1) (was space-1_5). Label var(--type-sm) medium var(--text). The Required marker keeps its text, set in var(--type-xs) var(--text-dim). Hint var(--type-xs) var(--text-dim). Error var(--type-xs) var(--danger) with its icon, gap var(--space-1).
+      TextInput:
+        - Height calc(var(--space-1) * 8); padding-inline var(--space-3); background var(--surface-2); border 1px solid var(--border-strong); radius var(--corner-md); font var(--type-sm); color var(--text). Placeholder var(--text-dim).
+        - "hover border-color var(--text-dim); focus-visible border-color var(--focus, var(--accent)) with outline 2px solid var(--focus, var(--accent)) and offset 1px; aria-invalid border-color var(--danger) and a danger outline when focused; disabled background var(--surface-3), color var(--text-dim), cursor not-allowed."
+      NumberInput: Exactly TextInput's treatment, plus text-align end and tabular-nums as today.
+      Checkbox: Box calc(var(--space-1) * 4) square, 1px solid var(--border-strong), radius var(--corner-sm), background var(--surface-2); checked background and border var(--accent) with the check in var(--accent-contrast); focus ring on the box per shared.focus; the label row has min-height calc(var(--space-1) * 6) so the target reaches 24px.
+      Switch: Track calc(var(--space-1) * 8) by calc(var(--space-1) * 5) (was 4.5), radius var(--corner-full); off track background var(--border-strong); on track var(--accent); thumb calc(var(--space-1) * 3) inset var(--space-1), var(--surface-2) when off and var(--accent-contrast) when on; transition on transform and background with the motion tokens; label row min-height 24px.
+      Skeleton: Bars calc(var(--space-1) * 3) tall, radius var(--corner-sm), background var(--surface-3), gap var(--space-2), last bar 60%; pulse animation calc(var(--motion-slow) * 5) var(--motion-ease) infinite; table shape rows 28px with a var(--border) bottom; block 96px; role and aria-label unchanged.
+      EmptyState, ErrorState and UnavailableState:
+        - ".dt-state becomes a grid: grid-template-columns auto minmax(0, 1fr); column-gap var(--space-2); row-gap var(--space-1); align-items center; padding var(--space-3) 0 (the host frame supplies the inset)."
+        - Icon 16px in column 1, row 1. Title in column 2, row 1, var(--type-sm) semibold var(--text). Body in column 2, row 2, var(--type-sm) var(--text-dim), max-width 60ch. The action or retry Button in column 2, row 3, justify-self start, margin-top var(--space-1).
+        - ErrorState's icon in var(--danger), UnavailableState's in var(--warning), EmptyState's in var(--text-dim). Roles, live regions, the countdown and the UnavailableState no-retry rule unchanged.
+      View, States and Overlay: No visual change; verify nothing in them sets a literal value.
+    acceptance:
+      - A synthetic scratch showcase page renders every component in every state (rest, hover, focus-visible, active, disabled, loading, invalid, selected, empty, error, unavailable, overflow) inside a frame of surface-2 on a canvas of surface, with three synthetic themes that mirror the first consumer's values (the primary hands over the three theme JSONs); one screenshot per theme at 1024.
+      - Computed styles. Button md 32px and sm 28px; a Button with no variant computes the secondary background; IconButton 32 by 32; inputs and Select trigger 32px; table body rows 28px (both modes); Field gap 4px; Switch 32 by 20; no element with both a non-zero border and a non-none box-shadow among .dt-select-listbox, .dt-tooltip and .dt-card.
+      - Focus. Every focusable in the showcase reaches 3:1 for its ring against its own background and its surround in all three themes (ratelier PF-A02 clean on the showcase).
+      - The ratelier rendered audit of the showcase reports no LAY-14, LAY-17, PF-M04, PF-T01, MOT-06 or PF-A02 finding.
+      - svelte-check passes for runtime/ and the runtime package's check script passes.
+
+  - id: shell-and-boundaries
+    title: DovetailShell surfaces, Boundary and Failure, the module fallback, NotBuiltCard, OverlayHost
+    parallel_with: [tokens-and-fuse, components]
+    owns_paths: [runtime/src/shell/DovetailShell.svelte, runtime/src/shell/FallbackCard.svelte, runtime/src/shell/NotBuiltCard.svelte, runtime/src/shell/OverlayHost.svelte, runtime/src/components/Boundary.svelte, runtime/src/components/Failure.svelte, runtime/src/index.ts, runtime/src/components.ts, runtime/src/i18n/messages/en-US.json, lib/dovetail/shape/components.yml]
+    rebase_note: >-
+      0.6.0 stores the registry's contained object at boot as runtime.contained (it may do so in DovetailShell.svelte
+      or state.svelte.ts) and exports it from runtime/src/internal.ts. Read 0.6.0's code first, keep its boot logic
+      exactly as it is, and add this slice's DovetailShell changes around it. Do not edit runtime/src/types.ts,
+      state.svelte.ts or internal.ts; if Boundary cannot read runtime.contained through what 0.6.0 exports, stop and
+      report.
+    dovetail_shell:
+      - ".dt-shell adds: accent-color var(--accent); caret-color var(--focus, var(--accent)); scrollbar-color color-mix(in srgb, var(--text-dim) 40%, transparent) transparent; -webkit-font-smoothing antialiased; -moz-osx-font-smoothing grayscale; text-rendering optimizeLegibility."
+      - ".dt-shell :global(::selection) background color-mix(in srgb, var(--focus, var(--accent)) 28%, transparent); color inherit."
+      - "When the runtime root is the document (not an embed), themeStyle appends `html { background-color: <tokens.surface>; color-scheme: <color_scheme>; }` with the active theme's literal surface value, so the canvas beyond the shell follows the theme. In an embed it appends nothing."
+    failure:
+      file: runtime/src/components/Failure.svelte
+      props: >-
+        name (string, required: the part's identifier, shown in monospace), message (string, required: the reason),
+        tone ('danger' | 'warning', default 'danger'), stage (optional string shown in monospace between name and
+        reason, for example build or checks), title (string, optional; default tInternal 'dovetail.failure.crashed_title'
+        for danger and 'dovetail.failure.build_title' for warning), retry (optional function; when present a secondary
+        sm Button with an ArrowClockwise icon and tInternal 'dovetail.error.retry' renders), retryLabel (optional string
+        replacing that label), children (optional snippet rendered as an extra row under the meta line), class
+        (optional string merged into the root class list after dt-failure and its tone class; it is taken out of rest
+        so it never replaces them), and ...rest spread onto the root, so a host can put data-* attributes on it.
+      markup: |
+        <section class={['dt-failure', `dt-failure--${tone}`, className]} role={tone === 'danger' ? 'alert' : 'status'} aria-labelledby={titleId} {...rest}>
+          <WarningOctagonIcon (danger) or WarningIcon (warning) aria-hidden="true" size="16" class="dt-failure__icon" />
+          <p class="dt-failure__title" id={titleId}>{title}</p>
+          {#if retry}<div class="dt-failure__action"><Button variant="secondary" size="sm" onclick={retry}>icon and label</Button></div>{/if}
+          <p class="dt-failure__meta"><span class="dt-failure__name">{name}</span>{#if stage}<span class="dt-failure__stage">{stage}</span>{/if}<span class="dt-failure__reason" title={message}>{message}</span></p>
+          {#if children}<div class="dt-failure__extra">{@render children()}</div>{/if}
+        </section>
+        titleId comes from the id generation the runtime already uses (unique per instance).
+      style: |
+        .dt-failure {
+          --tone: var(--danger);
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr) auto;
+          align-items: center;
+          column-gap: var(--space-2);
+          row-gap: var(--space-1);
+          min-inline-size: 0;
+          padding: var(--space-4);
+          background: color-mix(in srgb, var(--tone) 6%, var(--surface-2));
+          border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--border));
+          border-radius: var(--corner-lg);
+          color: var(--text);
+        }
+        .dt-failure--warning { --tone: var(--warning); }
+        .dt-failure__icon { grid-column: 1; grid-row: 1; color: var(--tone); }
+        .dt-failure__title { grid-column: 2; grid-row: 1; margin: 0; min-block-size: calc(var(--space-1) * 7); display: flex; align-items: center; font-size: var(--type-sm); line-height: var(--type-sm-leading); font-weight: var(--weight-semibold); }
+        .dt-failure__action { grid-column: 3; grid-row: 1; }
+        .dt-failure__meta { grid-column: 2 / 4; grid-row: 2; margin: 0; display: flex; gap: var(--space-2); min-inline-size: 0; font-family: var(--family-mono); font-size: var(--type-xs); line-height: var(--type-xs-leading); color: var(--text-dim); }
+        .dt-failure__name { flex: none; color: var(--text); }
+        .dt-failure__stage { flex: none; }
+        .dt-failure__reason { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .dt-failure__extra { grid-column: 2 / 4; grid-row: 3; font-size: var(--type-sm); line-height: var(--type-sm-leading); color: var(--text-dim); }
+      notes:
+        - The title row is 28px whether or not the action renders, so icon, title and button share one centre line, and the meta line starts on the title's left edge.
+        - The reason is clipped to one line; its full text is the title attribute of the reason span.
+    boundary:
+      file: runtime/src/components/Boundary.svelte
+      props: >-
+        name (string, required: the part's id and the key Boundary looks up in runtime.contained, so it must equal the
+        first static data-cutout value in the part's fallback file, which is the key 0.6.0 writes), fallback
+        (optional Record<string, string>: attributes put on every Failure root Boundary renders), crashed (optional
+        Record<string, string>: attributes added when the part threw), contained (optional Record<string, string>:
+        attributes added when the part was contained at fuse time), children (snippet, required).
+      behaviour: |
+        Contained first. Read the entry for name from runtime.contained (0.6.0's read-only object; an empty object when
+        nothing was contained). When an entry exists, render
+          <Failure tone="warning" name={name} stage={entry.stage} message={entry.reason} {...fallback} {...contained} />
+        and do not render children: the child is the fallback file 0.6.0 copied over the part, and showing it would pass
+        the broken part off as unbuilt. No retry is offered; nothing at runtime can rebuild it.
+        Otherwise render {@render children()} inside <svelte:boundary onerror={report}> whose failed snippet renders
+          <Failure tone="danger" name={name} message={reason(error)} retry={reset} {...fallback} {...crashed} />.
+        Boundary renders no element of its own, so the child's root stays the parent's layout item. reason(error) is
+        error.message for an Error and String(error) otherwise. report(error) emits hostEvent('dovetail-boundary-error',
+        { name, message }) and, in development, console.warn('D-RUN-009 <name> crashed: <message>'). 0.6.0 adds no
+        D-RUN code; if the rebased tree already uses D-RUN-009, stop and report. It never calls the module panel's failure path, so
+        the PanelHost fallback is not reached by a contained error. Errors thrown from event handlers or after an await
+        are outside any svelte:boundary and are not contained; say so in the component's entry in
+        specs/dovetail.spec.yml.
+      synthetic_example: |
+        <Boundary name="orders.lookup" fallback={{ 'data-cutout': 'orders.lookup' }} crashed={{ 'data-health': 'crashed' }} contained={{ 'data-health': 'contained' }}>
+          <OrderLookup />
+        </Boundary>
+    fallback_card: >-
+      FallbackCard keeps its props and renders <Failure tone="danger" name={module}
+      title={tInternal('dovetail.fallback.title', { module })} message={summary} retry={parked ? undefined : onreload}
+      retryLabel={tInternal('dovetail.fallback.reload')} class="dt-fallback">, with the parked sentence passed as children
+      when parked. Its root keeps class dt-fallback and role alert, so existing selectors still find it.
+    not_built_card: >-
+      .dt-not-built becomes a quiet placeholder: padding var(--space-3) var(--space-4); border 1px dashed
+      color-mix(in srgb, var(--text-dim) 35%, transparent); radius var(--corner-lg); background transparent; display
+      grid with the icon (16px, var(--text-dim)) and title on one row and the body under the title; title var(--type-sm)
+      semibold var(--text-dim); body var(--type-sm) var(--text-dim).
+    overlay_host:
+      - "Modal: background var(--surface-2); no border; box-shadow var(--elevation-lg); radius var(--corner-xl); padding var(--space-6); width min(calc(var(--space-1) * 140), calc(100% - 2 * var(--space-4)))."
+      - "Drawer: background var(--surface-2); no border-left; box-shadow var(--elevation-lg); padding var(--space-6)."
+      - "Popover and menu: background var(--surface-2); no border; box-shadow var(--elevation-md); radius var(--corner-md); paddings unchanged."
+      - "Toast: background var(--surface-2); no border; box-shadow var(--elevation-md); radius var(--corner-md); padding var(--space-3) var(--space-4); the tone icon coloured by its tone."
+    exports_and_tables:
+      - runtime/src/index.ts and runtime/src/components.ts both export Boundary and Failure next to the other components (0.6.0 may also have touched index.ts; keep its lines).
+      - "lib/dovetail/shape/components.yml gains Boundary (props [name, fallback, crashed, contained, children], bindable [], rest false) and Failure (props [name, message, tone, stage, title, retry, retryLabel, children], bindable [], rest true)."
+      - "runtime/src/i18n/messages/en-US.json gains dovetail.failure.crashed_title 'This part stopped working' and dovetail.failure.build_title 'This part could not be built'. dovetail.error.retry ('Try again') is reused for the retry label."
+    acceptance:
+      - "Crash. In a synthetic scratch app with a panel that places three parts, each in a Boundary with fallback {'data-cutout': id} and crashed {'data-health': 'crashed'}, where the middle part throws during render: the other two render, the middle one is replaced by a .dt-failure with role alert, data-cutout and data-health crashed, the module's .dt-fallback is absent, hostEvent dovetail-boundary-error fired once, and Try again re-renders the part."
+      - "Contained. The same app fused with contain on (`--contain src/parts/*.svelte --fallback-root fallbacks`, each fallback a plain placeholder whose root carries a static data-cutout equal to its Boundary name) and the middle part given a compile error: fuse exits 0, contained.json names the part under that id with stage build, and in the browser the middle placement shows a .dt-failure with role status, the warning tone, contained's attributes, the stage word and exactly the reason contained.json holds; the placeholder is not rendered; no Try again; the other two parts render. Repeat with a checks-stage containment (an unlabelled TextInput outside a Field); the card shows stage checks."
+      - Without contain, or with contain on and nothing contained, Boundary renders its child and nothing else; runtime.contained is the empty object and no Failure appears.
+      - Failure computed styles at 375 and 1024 in three themes. Row 1 is 28px with icon, title and button centred on one line; the meta line's left edge equals the title's left edge within 1px; padding 16px on all sides; one 1px border and no box-shadow.
+      - The module fallback still renders when the panel itself (outside any Boundary) throws, with its existing role and class.
+      - html's computed background equals the theme surface on a document build and is untouched in an embed.
+
+  - id: review-fixes
+    title: Fixes from the rendered review (the designer, 2026-11-30), after the three slices
+    owner: worker
+    owns_paths: [runtime/src/components/Table.svelte, runtime/src/components/Failure.svelte, runtime/src/components/Switch.svelte, runtime/src/components/Checkbox.svelte, runtime/src/components/Button.svelte, runtime/src/components/Stat.svelte]
+    amends: >-
+      This slice supersedes the components and shell-and-boundaries entries above for Table padding, Failure layout,
+      Switch geometry and colours, the checked Checkbox, the danger and loading Button, and the Stat unit. Where they
+      disagree, this slice wins.
+    steps:
+      - >-
+        Table. Header cells: replace padding var(--space-2) var(--space-3) with height calc(var(--space-1) * 7),
+        box-sizing border-box, padding 0 var(--space-3). The sort button (.dt-table__sort) gains block-size
+        calc(var(--space-1) * 6). Body cells: height calc(var(--space-1) * 7) in place of any literal 28px, box-sizing
+        border-box, padding 0 var(--space-3). Keep the 1px row rule and the 14/20 body text. ROW_HEIGHT stays 28.
+      - >-
+        Failure. Move the {#if retry} block holding .dt-failure__action after the meta paragraph and the extra
+        content, so the DOM order is icon, title, meta, extra, action. Add container-type inline-size to .dt-failure.
+        The wide layout keeps the action at grid-column 3, grid-row 1. After the base rules add
+        @container (max-width: 400px) { .dt-failure__action { grid-column: 2 / 4; grid-row: auto; justify-self: start; } }.
+        400px is a literal because a container query cannot read a custom property.
+      - >-
+        Switch. Track: width calc(var(--space-1) * 10), height calc(var(--space-1) * 6), border 1px solid
+        var(--border-strong), background var(--surface-3), transition background-color and border-color, each
+        var(--motion-fast) var(--motion-ease). On track: background var(--primary-bg, var(--accent)), border-color
+        var(--primary-border, var(--primary-bg, var(--accent))). Thumb: top and left calc(var(--space-1) - 1px),
+        width and height calc(var(--space-1) * 4), background var(--border-strong). On thumb: background
+        var(--primary-fg, var(--accent-contrast)), transform translateX(calc(var(--space-1) * 4)). The root
+        .dt-switch takes min-height calc(var(--space-1) * 6) in place of any literal 24px.
+      - >-
+        Checkbox. The checked box (.dt-checkbox__input:checked + .dt-checkbox__box) takes background
+        var(--primary-bg, var(--accent)), border-color var(--primary-border, var(--primary-bg, var(--accent))) and
+        color var(--primary-fg, var(--accent-contrast)).
+      - >-
+        Button. .dt-button--danger: background color-mix(in srgb, var(--danger) 12%, transparent), color
+        var(--danger), border-color color-mix(in srgb, var(--danger) 40%, transparent). Its hover changes only
+        border-color, to var(--danger); remove the hover background mix. Delete the rule that sets
+        .dt-button--loading .dt-button__label to opacity 0.72; the moving bar is the loading signal.
+      - Stat. .dt-stat__unit gains line-height var(--type-sm-leading).
+    acceptance:
+      - npm run build and npm run check in runtime/ exit 0 with 0 errors and 0 warnings.
+      - "Measured at 1024 in all three themes: table head row 28px, body rows 28px in the plain and the virtualized table (row n at n * 28), sort button 24px; Switch track 40 by 24 with a 16px thumb 4px from the outer edge on every side; three Stats, with and without a unit, equal height."
+      - "Failure: at 375 the danger title is one line, the icon centred on it, and meta and Try again start at the title's left edge; at 1024 the card keeps its one-row layout with the action on the right."
+      - "Focus ring contrast against the element and against its surround is at least 3:1 in all three themes for the Switch (on and off), the checked Checkbox and the danger Button. The off thumb (border-strong) against the off track is at least 3:1 in all three themes; report the measured values."
+      - "Danger Button text against its composited ground: at least 4.5:1 in apple-austere and APCA Lc 75 or more in magnitude in apple-noir and tronwave."
+      - Every class, data-*, role, aria-* attribute and accessible name stays; only the Failure action's DOM position changes.
+
+  - id: integration
+    title: Release (primary)
+    owner: primary
+    shared_files: README.md, CHANGELOG.md, VERSION, lib/dovetail/version.rb, runtime/package.json and specs/dovetail.spec.yml already carry 0.6.0's text; add to them, never rewrite 0.6.0's entries.
+    steps:
+      - specs/dovetail.spec.yml. Update the css model (optional host tokens, component custom properties --card-bg, --card-border, --card-radius, --card-padding and --table-head-bg, the shell_css seam and layer guidance), the components list (Boundary with its contained-first rule, Failure, the Button default), the error catalogue (the new D-RUN code) and the non_goals line, which now reads that Dovetail supplies tokens, primitives, a small component set and a token-driven default look, not a host's visual identity.
+      - >-
+        lib/dovetail/dev.rb passes shell_css to Tailwind.entry_css (shell_css: @config.shell_css) so dev-server builds
+        carry the host stylesheet too; tokens-and-fuse owned only the fuse call site.
+      - >-
+        The tokens-and-fuse acceptance line on literal font stacks now reads "No literal ui-sans-serif or ui-monospace
+        stack appears in the built CSS outside a var() fallback": Tailwind keeps its stack as the var() fallback of
+        --default-font-family, and every theme defines family-sans and family-mono (required tokens), so the fallback
+        never applies (the designer, rendered review, 2026-11-30).
+      - >-
+        Course term exception for 0.7.0, granted by the instructor through the question tool on 2026-11-30, recorded
+        under release_process.course_term_exceptions and in the CHANGELOG; students see it only when the instructor
+        moves the live course build, with an announcement that only the look changed.
+      - README documents Boundary over runtime.contained, Failure, shell_css and the optional tokens.
+      - Version 0.7.0 in VERSION, runtime/package.json and lib/dovetail/version.rb; CHANGELOG 0.7.0 names every visible change, the optional tokens, Boundary and Failure, shell_css, the default families, and the Button default as a visible change for existing callers.
+      - Tag v0.7.0 only after the three slices' acceptance passes, then hand the tag to the first consumer's integration slice.
+
+acceptance:
+  - All three slices' acceptance lists.
+  - The first consumer's rendered review (three themes, 375, 1024 and 1440) runs on this tag before the consumer releases.
+
+report:
+  - Per slice, every file changed, each acceptance item with the command and trimmed output, screenshot paths, and anything in this file that did not fit the code.

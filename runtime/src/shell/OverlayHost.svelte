@@ -207,13 +207,12 @@
     inset: 0;
     margin: auto;
     height: fit-content;
-    width: min(calc(var(--space-1) * 140), calc(100% - 2 * var(--space-6)));
+    width: min(calc(var(--space-1) * 140), calc(100% - 2 * var(--space-4)));
     max-height: calc(100% - 2 * var(--space-10));
     overflow: auto;
     background: var(--surface-2);
     color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: var(--corner-lg);
+    border-radius: var(--corner-xl);
     box-shadow: var(--elevation-lg);
     padding: var(--space-6);
   }
@@ -224,24 +223,21 @@
     width: min(calc(var(--space-1) * 120), 100%);
     background: var(--surface-2);
     color: var(--text);
-    border-left: 1px solid var(--border);
     box-shadow: var(--elevation-lg);
     padding: var(--space-6);
     overflow: auto;
   }
   .dt-overlay--popover {
-    background: var(--surface-3);
+    background: var(--surface-2);
     color: var(--text);
-    border: 1px solid var(--border-strong);
     border-radius: var(--corner-md);
     box-shadow: var(--elevation-md);
     padding: var(--space-3);
     max-width: calc(var(--space-1) * 80);
   }
   .dt-overlay--menu {
-    background: var(--surface-3);
+    background: var(--surface-2);
     color: var(--text);
-    border: 1px solid var(--border-strong);
     border-radius: var(--corner-md);
     box-shadow: var(--elevation-md);
     padding: var(--space-1);
@@ -275,12 +271,23 @@
     gap: var(--space-2);
     width: min(calc(var(--space-1) * 90), calc(100% - 2 * var(--space-4)));
     pointer-events: auto;
-    background: var(--surface-3);
+    background: var(--surface-2);
     color: var(--text);
-    border: 1px solid var(--border-strong);
     border-radius: var(--corner-md);
     box-shadow: var(--elevation-md);
     padding: var(--space-3) var(--space-4);
+  }
+  .dt-toast--info > :global(svg) {
+    color: var(--info);
+  }
+  .dt-toast--success > :global(svg) {
+    color: var(--success);
+  }
+  .dt-toast--warning > :global(svg) {
+    color: var(--warning);
+  }
+  .dt-toast--danger > :global(svg) {
+    color: var(--danger);
   }
   .dt-toast__message {
     flex: 1;

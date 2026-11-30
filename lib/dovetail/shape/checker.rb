@@ -478,7 +478,7 @@ module Dovetail
         return nil if t.downcase == "currentcolor" || t.downcase == "transparent"
         if t =~ /\Avar\(\s*(--[a-zA-Z0-9_-]+)/
           name = $1.sub(/\A--/, "")
-          return nil if Dovetail::Tokens.theme_keys.include?(name)
+          return nil if Dovetail::Tokens.theme_keys.include?(name) || Dovetail::Tokens.optional_keys.include?(name)
           return "var(#{$1}) is not a vocabulary or host token"
         end
         return "literal colour #{t}" if t =~ /\A#[0-9a-fA-F]{3,8}\z/

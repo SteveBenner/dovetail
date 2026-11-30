@@ -79,6 +79,16 @@ module Dovetail
       File.expand_path(File.join(@root, @raw["shell"] || DEFAULT_SHELL))
     end
 
+    def shell_css
+      Array(@raw["shell_css"]).map(&:to_s).map do |entry|
+        path = File.expand_path(entry, @root)
+        unless File.file?(path)
+          raise Dovetail::Error.new("D-CON-002", "shell_css file #{entry} does not exist")
+        end
+        path
+      end
+    end
+
     def out
       File.expand_path(File.join(@root, @raw["out"] || DEFAULT_OUT))
     end

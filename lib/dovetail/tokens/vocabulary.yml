@@ -25,6 +25,7 @@ families:
     extra_vars: ["--motion-ease"]
 css_var_rule: A dot in a token is written as an underscore in its custom property, so space 0.5 is --space-0_5.
 host_vars: ["--scrim", "--accent-soft", "--danger-contrast", "--family-sans", "--family-mono", "--family-display", "--max-width"]
+optional_host_vars: ["--focus", "--label-transform", "--label-tracking", "--label-family", "--numeric-family", "--primary-bg", "--primary-fg", "--primary-border", "--primary-bg-hover", "--primary-fg-hover"]
 variants:
   pseudo: [hover, focus, focus-visible, active, disabled, dark, motion-reduce]
   breakpoints: [sm, md, lg, xl]

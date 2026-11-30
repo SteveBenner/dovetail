@@ -14,7 +14,7 @@
   }
 
   let {
-    variant = 'primary',
+    variant = 'secondary',
     size = 'md',
     disabled = false,
     reason = '',
@@ -67,13 +67,10 @@
     font-weight: var(--weight-medium);
     cursor: pointer;
     transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease),
-      color var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
-  }
-  .dt-button:active {
-    transform: translateY(1px);
+      color var(--motion-fast) var(--motion-ease);
   }
   .dt-button:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus, var(--accent));
     outline-offset: 2px;
   }
   .dt-button--md {
@@ -84,53 +81,62 @@
   }
   .dt-button--sm {
     height: calc(var(--space-1) * 7);
-    padding-inline: var(--space-2);
+    padding-inline: var(--space-3);
     font-size: var(--type-sm);
     line-height: var(--type-sm-leading);
   }
   .dt-button--primary {
-    background: var(--accent);
-    color: var(--accent-contrast);
+    background: var(--primary-bg, var(--accent));
+    color: var(--primary-fg, var(--accent-contrast));
+    border-color: var(--primary-border, var(--primary-bg, var(--accent)));
   }
   .dt-button--primary:hover {
-    background: var(--accent-hover);
+    background: var(--primary-bg-hover, var(--accent-hover));
+    color: var(--primary-fg-hover, var(--accent-contrast));
+    border-color: var(--primary-bg-hover, var(--accent-hover));
   }
   .dt-button--secondary {
-    background: var(--surface-2);
+    background: var(--surface-3);
     color: var(--text);
-    border-color: var(--border-strong);
+    border-color: transparent;
   }
   .dt-button--secondary:hover {
-    background: var(--surface-3);
+    background: color-mix(in srgb, var(--surface-3) 88%, var(--text));
   }
   .dt-button--ghost {
     background: transparent;
     color: var(--text-dim);
   }
   .dt-button--ghost:hover {
-    background: var(--surface-2);
+    background: var(--surface-3);
     color: var(--text);
   }
   .dt-button--danger {
-    background: var(--danger);
-    color: var(--danger-contrast);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 40%, transparent);
   }
   .dt-button--danger:hover {
-    background: color-mix(in srgb, var(--danger) 88%, var(--text));
+    border-color: var(--danger);
   }
-  .dt-button[aria-disabled='true'] {
-    background: var(--surface-2);
-    color: var(--text-faint);
-    border-color: var(--border);
+  .dt-button--secondary[aria-pressed='true'],
+  .dt-button--secondary[aria-expanded='true'],
+  .dt-button--ghost[aria-pressed='true'],
+  .dt-button--ghost[aria-expanded='true'] {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+  .dt-button[aria-disabled='true'],
+  .dt-button[aria-disabled='true']:hover {
+    background: var(--surface-3);
+    color: var(--text-dim);
+    border-color: transparent;
     cursor: not-allowed;
   }
   .dt-button__label {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-  }
-  .dt-button--loading .dt-button__label {
-    opacity: 0.72;
   }
   .dt-button--loading {
     overflow: hidden;
@@ -143,7 +149,7 @@
     height: 2px;
     width: 40%;
     background: currentColor;
-    animation: dt-button-loading 1.1s linear infinite;
+    animation: dt-button-loading calc(var(--motion-slow) * 4) var(--motion-ease) infinite;
   }
   @media (prefers-reduced-motion: reduce) {
     .dt-button--loading::after {

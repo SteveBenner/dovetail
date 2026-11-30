@@ -83,3 +83,11 @@ components:
     props: [name, open, anchor, children]
     bindable: [open]
     rest: false
+  Boundary:
+    props: [name, fallback, crashed, contained, children]
+    bindable: []
+    rest: false
+  Failure:
+    props: [name, message, tone, stage, title, retry, retryLabel, children]
+    bindable: []
+    rest: true

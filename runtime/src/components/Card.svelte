@@ -24,24 +24,28 @@
 
 <style>
   .dt-card {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--corner-lg);
-    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    background: var(--card-bg, var(--surface-2));
+    border: 1px solid var(--card-border, var(--border));
+    border-radius: var(--card-radius, var(--corner-lg));
+    padding: var(--card-padding, var(--space-4));
   }
   .dt-card__title {
-    margin: 0 0 var(--space-3) 0;
+    margin: 0;
     font-size: var(--type-sm);
+    line-height: var(--type-sm-leading);
     font-weight: var(--weight-semibold);
     color: var(--text);
   }
   .dt-card--accent {
-    box-shadow: inset 0 2px 0 var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 50%, var(--card-border, var(--border)));
   }
   .dt-card--warning {
-    box-shadow: inset 0 2px 0 var(--warning);
+    border-color: color-mix(in srgb, var(--warning) 50%, var(--card-border, var(--border)));
   }
   .dt-card--danger {
-    box-shadow: inset 0 2px 0 var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 50%, var(--card-border, var(--border)));
   }
 </style>

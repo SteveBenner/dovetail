@@ -117,7 +117,7 @@ module Dovetail
       )
       File.write(File.join(@out, "registry.development.generated.ts"), registry_ts)
       vocabulary = Dovetail::Tokens.vocabulary
-      File.write(File.join(@out, "app.css"), Dovetail::Fuse::Tailwind.entry_css(vocabulary, @panel_dirs, @config.shell))
+      File.write(File.join(@out, "app.css"), Dovetail::Fuse::Tailwind.entry_css(vocabulary, @panel_dirs, @config.shell, shell_css: @config.shell_css))
     end
 
     def locale_messages(messages_dir)

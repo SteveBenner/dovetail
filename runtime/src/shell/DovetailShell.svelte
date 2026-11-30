@@ -48,7 +48,10 @@
     const declarations = Object.entries(activeTheme.tokens)
       .map(([key, value]) => `--${key}: ${value};`)
       .join(' ');
-    return `.dt-shell[data-theme="${activeTheme.id}"] { ${declarations} } @media (prefers-reduced-motion: reduce) { .dt-shell { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; } }`;
+    const canvas = runtime.root instanceof ShadowRoot
+      ? ''
+      : `html { background-color: ${activeTheme.tokens.surface}; color-scheme: ${activeTheme.color_scheme}; } `;
+    return `${canvas}.dt-shell[data-theme="${activeTheme.id}"] { ${declarations} } @media (prefers-reduced-motion: reduce) { .dt-shell { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; } }`;
   }
 
   $effect(() => {
@@ -184,5 +187,15 @@
     color: var(--text);
     background: var(--surface);
     font-family: var(--family-sans);
+    accent-color: var(--accent);
+    caret-color: var(--focus, var(--accent));
+    scrollbar-color: color-mix(in srgb, var(--text-dim) 40%, transparent) transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  .dt-shell :global(::selection) {
+    background: color-mix(in srgb, var(--focus, var(--accent)) 28%, transparent);
+    color: inherit;
   }
 </style>

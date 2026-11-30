@@ -35,7 +35,7 @@
 </script>
 
 <div class="dt-state" role="status" aria-live="polite">
-  <CloudSlashIcon aria-hidden="true" size="20" weight="regular" color="var(--warning)" />
+  <CloudSlashIcon aria-hidden="true" size="16" weight="regular" color="var(--warning)" />
   <p class="dt-state__title">{tInternal('dovetail.unavailable.title', { what: what || tInternal('dovetail.unavailable.what_default') })}</p>
   {#if retry_after_s}
     <p class="dt-state__body">{tInternal('dovetail.unavailable.retrying', { seconds: Math.max(0, remaining) })}</p>
@@ -46,20 +46,39 @@
 
 <style>
   .dt-state {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
-    padding: var(--space-6) var(--space-4);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+    align-items: center;
+    padding: var(--space-3) 0;
+  }
+  .dt-state > :global(svg) {
+    grid-column: 1;
+    grid-row: 1;
   }
   .dt-state__title {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
     font-size: var(--type-sm);
+    line-height: var(--type-sm-leading);
     font-weight: var(--weight-semibold);
     color: var(--text);
   }
   .dt-state__body {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
     font-size: var(--type-sm);
+    line-height: var(--type-sm-leading);
     color: var(--text-dim);
     max-width: 60ch;
+  }
+  .dt-state > :global(.dt-button) {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: start;
+    margin-top: var(--space-1);
   }
 </style>

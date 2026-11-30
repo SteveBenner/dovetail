@@ -72,13 +72,14 @@
     font-weight: var(--weight-medium);
     color: var(--text-dim);
     cursor: pointer;
+    transition: color var(--motion-fast) var(--motion-ease);
   }
   .dt-tabs__tab:hover {
     color: var(--text);
   }
   .dt-tabs__tab:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline: 2px solid var(--focus, var(--accent));
+    outline-offset: -2px;
   }
   .dt-tabs__tab--active {
     color: var(--text);
@@ -88,7 +89,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: -1px;
     height: 2px;
     background: var(--accent);
   }

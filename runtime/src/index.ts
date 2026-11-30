@@ -157,6 +157,8 @@ export { default as Tooltip } from './components/Tooltip.svelte';
 export { default as View } from './components/View.svelte';
 export { default as States } from './components/States.svelte';
 export { default as Overlay } from './components/Overlay.svelte';
+export { default as Boundary } from './components/Boundary.svelte';
+export { default as Failure } from './components/Failure.svelte';
 
 export type {
   Decimal,

@@ -23,7 +23,7 @@
 
   let { columns, rows, sort = $bindable(null), empty: EmptyComp }: Props = $props();
 
-  const ROW_HEIGHT = 36;
+  const ROW_HEIGHT = 28;
   const OVERSCAN = 8;
   const MAX_HEIGHT = 480;
 
@@ -179,13 +179,19 @@
   thead th {
     position: sticky;
     top: 0;
-    background: var(--surface);
+    background: var(--table-head-bg, var(--surface-2));
+    font-family: var(--label-family, var(--family-sans));
     font-size: var(--type-xs);
-    font-weight: var(--weight-medium);
+    line-height: var(--type-xs-leading);
+    font-weight: var(--weight-semibold);
+    text-transform: var(--label-transform, none);
+    letter-spacing: var(--label-tracking, 0em);
     color: var(--text-dim);
     text-align: left;
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--border-strong);
+    height: calc(var(--space-1) * 7);
+    box-sizing: border-box;
+    padding: 0 var(--space-3);
+    border-bottom: 1px solid var(--border);
   }
   .dt-table__sort {
     display: inline-flex;
@@ -194,13 +200,23 @@
     background: none;
     border: none;
     font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
     color: inherit;
     cursor: pointer;
     padding: 0;
+    block-size: calc(var(--space-1) * 6);
+  }
+  .dt-table__sort:focus-visible {
+    outline: 2px solid var(--focus, var(--accent));
+    outline-offset: 2px;
   }
   td {
-    padding: var(--space-2) var(--space-3);
+    height: calc(var(--space-1) * 7);
+    box-sizing: border-box;
+    padding: 0 var(--space-3);
     font-size: var(--type-sm);
+    line-height: var(--type-sm-leading);
     color: var(--text);
     border-bottom: 1px solid var(--border);
   }
@@ -212,10 +228,10 @@
     font-variant-numeric: tabular-nums;
   }
   .dt-table__row:hover {
-    background: var(--surface-2);
+    background: color-mix(in srgb, var(--surface-3) 50%, transparent);
   }
   .dt-table__row:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus, var(--accent));
     outline-offset: -2px;
   }
 </style>

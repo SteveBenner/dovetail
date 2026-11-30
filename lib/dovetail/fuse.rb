@@ -253,7 +253,7 @@ module Dovetail
         File.write(File.join(@out, "prefetch.json"), Dovetail::CanonicalJSON.pretty(Dovetail::Fuse::Prefetch.manifest(panel_infos.map { |p| p[:entry] }, layout)))
 
         vocabulary = Dovetail::Tokens.vocabulary
-        css = Dovetail::Fuse::Tailwind.entry_css(vocabulary, build_panels.map { |p| p[:dir] }, @config.shell, live: @live_config["enabled"])
+        css = Dovetail::Fuse::Tailwind.entry_css(vocabulary, build_panels.map { |p| p[:dir] }, @config.shell, live: @live_config["enabled"], shell_css: @config.shell_css)
         File.write(File.join(@out, "app.css"), css)
 
         embed_generated = []

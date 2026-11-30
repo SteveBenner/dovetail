@@ -21,8 +21,9 @@
     padding-inline: var(--space-2);
     border-radius: var(--corner-full);
     font-size: var(--type-xs);
+    line-height: var(--type-xs-leading);
     font-weight: var(--weight-medium);
-    border: 1px solid transparent;
+    font-variant-numeric: tabular-nums;
   }
   .dt-badge--neutral {
     background: var(--surface-3);
@@ -31,21 +32,17 @@
   .dt-badge--success {
     color: var(--success);
     background: color-mix(in srgb, var(--success) 14%, transparent);
-    border-color: color-mix(in srgb, var(--success) 32%, transparent);
   }
   .dt-badge--warning {
     color: var(--warning);
     background: color-mix(in srgb, var(--warning) 14%, transparent);
-    border-color: color-mix(in srgb, var(--warning) 32%, transparent);
   }
   .dt-badge--danger {
     color: var(--danger);
     background: color-mix(in srgb, var(--danger) 14%, transparent);
-    border-color: color-mix(in srgb, var(--danger) 32%, transparent);
   }
   .dt-badge--info {
     color: var(--info);
     background: color-mix(in srgb, var(--info) 14%, transparent);
-    border-color: color-mix(in srgb, var(--info) 32%, transparent);
   }
 </style>

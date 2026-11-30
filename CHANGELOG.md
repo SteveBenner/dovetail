@@ -4,6 +4,29 @@ All notable changes to Dovetail are recorded here. The project follows [Semantic
 rule ids are stable, the shape schema changes only with a new schema id, and the runtime's exported API follows
 semver.
 
+## [0.7.0] - 2026-11-30
+
+### Added
+
+- `Boundary`: a host wraps each part of a panel in `<Boundary name="<cutout id>">`. A part that `runtime.contained` lists renders a warning `Failure` (role `status`, `data-health="contained"`) with the stage and the reason contained fusion recorded, and no retry. A part that throws while rendering renders a danger `Failure` (role `alert`, `data-health="crashed"`) with Try again, and the parts around it keep rendering. Props `fallback`, `crashed` and `contained` spread extra attributes onto the card in each state. A crash raises the host event `dovetail-boundary-error` with `{name, message}` in an embed, and development builds log `D-RUN-009` once. Errors thrown in event handlers or after an `await` are not caught by a boundary.
+- `Failure`: the card `Boundary` renders, also exported for hosts. Props `name`, `message`, `tone` (`danger` or `warning`), `stage`, `title`, `retry` and `retryLabel`. Below a 400px card width the action moves to its own row under the message.
+- `shell_css`: `dovetail.yml` takes a path or a list of paths relative to the application root. Each file is imported into `app.css` right after the Tailwind import, for the page build, the embed, contained builds and the dev server. A missing file fails with `D-CON-002`.
+- Ten optional theme tokens a host may define and the shape checker accepts in `var()`: `--focus`, `--label-transform`, `--label-tracking`, `--label-family`, `--numeric-family`, `--primary-bg`, `--primary-fg`, `--primary-border`, `--primary-bg-hover` and `--primary-fg-hover`. Every component falls back to the existing tokens when they are absent, so 0.6.0 themes fuse unchanged.
+- Custom properties a host can set around a component: `--card-bg`, `--card-border`, `--card-radius`, `--card-padding` and `--table-head-bg`.
+- Tailwind's preflight takes its default sans and mono families from the theme's `family-sans` and `family-mono`.
+
+### Changed
+
+- Every component and the shell are restyled from theme tokens on the 4px grid. Controls are 32px tall (28px for `sm`), Field puts 4px between label and control, the Switch track is 40 by 24, table rows are 28px with a 1px rule, and every interactive element shows focus as a 2px outline in `--focus` or the accent, with no glow. Resting surfaces such as cards and inputs carry a 1px border and no shadow, and floating surfaces such as menus, tooltips, modals and toasts carry an elevation shadow and no border. Motion uses the motion tokens and stops under reduced motion.
+- A `Button` with no `variant` renders `secondary`. In 0.6.0 it rendered `primary`, so a caller that relied on the old default now gets a quieter button; pass `variant="primary"` to keep the old look. The danger variant is a tinted fill with a danger border, and a loading button keeps its label at full strength while the bar moves.
+- The checked Checkbox and the on Switch take the primary treatment (`--primary-bg`, `--primary-border`, `--primary-fg`), so an outlined primary theme gets outlined controls.
+- The panel fallback card that replaces a crashed panel is now a danger `Failure` (class `dt-fallback`, role `alert`), and the not-built card is a quiet dashed placeholder.
+- In a page build DovetailShell paints the `html` element with the theme's surface and color scheme, so the canvas around the app matches the theme. An embed leaves the host page alone.
+
+### Course term exception
+
+- `course_term_rule` allows only patch releases during a term. The instructor granted 0.7.0 an exception on 2026-11-30, recorded under `release_process.course_term_exceptions`. Without opting in, existing callers see only the restyle and the `Button` default; no prop, class, attribute, role or accessible name is removed.
+
 ## [0.6.0] - 2026-11-30
 
 ### Added

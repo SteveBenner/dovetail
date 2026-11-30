@@ -61,7 +61,7 @@
   .dt-field {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1_5);
+    gap: var(--space-1);
   }
   .dt-field__label {
     font-size: var(--type-sm);
@@ -71,9 +71,10 @@
   .dt-field__required {
     margin-left: var(--space-2);
     font-size: var(--type-xs);
-    color: var(--text-faint);
+    color: var(--text-dim);
   }
   .dt-field__hint {
+    margin: 0;
     font-size: var(--type-xs);
     color: var(--text-dim);
   }
@@ -81,6 +82,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
+    margin: 0;
     font-size: var(--type-xs);
     color: var(--danger);
   }

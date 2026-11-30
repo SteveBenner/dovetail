@@ -62,26 +62,36 @@
   .dt-number-input {
     height: calc(var(--space-1) * 8);
     padding-inline: var(--space-3);
-    background: var(--surface);
+    background: var(--surface-2);
     border: 1px solid var(--border-strong);
     border-radius: var(--corner-md);
     color: var(--text);
     font-family: var(--family-sans);
     font-size: var(--type-sm);
-    text-align: right;
+    text-align: end;
     font-variant-numeric: tabular-nums;
-    transition: border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
+    transition: border-color var(--motion-fast) var(--motion-ease);
+  }
+  .dt-number-input::placeholder {
+    color: var(--text-dim);
   }
   .dt-number-input:hover {
-    border-color: var(--text-faint);
+    border-color: var(--text-dim);
   }
   .dt-number-input:focus-visible {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    border-color: var(--focus, var(--accent));
+    outline: 2px solid var(--focus, var(--accent));
+    outline-offset: 1px;
   }
   .dt-number-input[aria-invalid='true'] {
     border-color: var(--danger);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent);
+  }
+  .dt-number-input[aria-invalid='true']:focus-visible {
+    outline-color: var(--danger);
+  }
+  .dt-number-input:disabled {
+    background: var(--surface-3);
+    color: var(--text-dim);
+    cursor: not-allowed;
   }
 </style>

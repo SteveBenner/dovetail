@@ -458,6 +458,25 @@ type_layer:
     themes: >-
       The shell supplies the token values per theme; panels never read the theme name, so every panel renders in
       every theme.
+    optional_host_tokens: >-
+      A theme may also define --focus, --label-transform, --label-tracking, --label-family, --numeric-family,
+      --primary-bg, --primary-fg, --primary-border, --primary-bg-hover and --primary-fg-hover (vocabulary.yml
+      optional_host_vars). They are never required; every component falls back to the vocabulary tokens, and the shape
+      checker accepts them in var() alongside the vocabulary tokens.
+    component_custom_properties: >-
+      A host adapts a component placed inside its own framing through --card-bg, --card-border, --card-radius,
+      --card-padding and --table-head-bg, each with a vocabulary fallback inside the component.
+    shell_css: >-
+      dovetail.yml shell_css names host stylesheets, relative to the application root, that app.css imports right after
+      the Tailwind import, for the page build, the embed, contained builds and the dev server (D-CON-002 when a file is
+      missing). They are host files, never staged or shape checked. A host declares its own cascade layer after
+      utilities (for example @layer theme, base, components, utilities, host) so its framing beats utility classes;
+      component styles stay unlayered and win over every layer, so a host reaches inside a component only through the
+      custom properties above.
+    default_families: >-
+      app.css sets --default-font-family and --default-mono-font-family from the theme's family-sans and family-mono,
+      so Tailwind's preflight resolves through the theme. Its literal stack remains only as the var() fallback, which
+      never applies because both families are required tokens.
   checked_by: the shape checker (rules S-CSS-*).
 seams:
 - id: overlay
@@ -1352,7 +1371,7 @@ documentation:
   - Runtime API
   - CLI
 non_goals:
-- A general design system; Dovetail supplies tokens, primitives and a small component set, not a visual style.
+- A general design system; Dovetail supplies tokens, primitives, a small component set and a token-driven default look, not a host's visual identity.
 - Micro-frontend runtime loading of separately deployed bundles; panels are fused at build time.
 - Frameworks other than Svelte in v1.
 - Server-side rendering in v1.
@@ -1494,7 +1513,7 @@ runtime_api:
 components:
 - name: Button
   props:
-    variant: primary | secondary | ghost | danger
+    variant: primary | secondary | ghost | danger (default secondary since 0.7.0; primary before)
     size: sm | md
     disabled: boolean
     reason: string, shown as a tooltip when disabled
@@ -1583,6 +1602,30 @@ components:
 - name: Tooltip
   props:
     text: string
+- name: Boundary
+  props:
+    name: string, the part's cutout id
+    fallback: attributes spread onto the card in every failed state
+    crashed: attributes spread onto the crashed card
+    contained: attributes spread onto the contained card
+  behaviour: >-
+    Contained first: when runtime.contained has an entry for name, it renders a warning Failure (role status,
+    data-health contained) with that entry's stage and reason, no retry, and never renders its children. Otherwise it
+    renders its children inside a svelte boundary; a render error shows a danger Failure (role alert, data-health
+    crashed) with Try again, raises the host event dovetail-boundary-error with {name, message} and logs D-RUN-009 in
+    development. Errors in event handlers and after an await are not caught.
+- name: Failure
+  props:
+    name: string
+    message: string
+    tone: danger | warning
+    stage: string
+    title: string
+    retry: "() => void"
+    retryLabel: string
+  behaviour: >-
+    One card: icon, title, then the part name, stage and message on a monospace line, then any children, then the
+    action. Below a 400px card width the action moves to its own row under the message.
 wire_protocol:
   request:
     method: POST
@@ -2074,6 +2117,11 @@ error_codes:
   meaning: >-
     A response or server event at another contract version was accepted after negotiation or validation
     (development builds only, once per operation or event)
+- code: D-RUN-009
+  where: runtime
+  meaning: >-
+    A part inside a Boundary threw while rendering and shows the crashed Failure card (development builds only, once
+    per crash). Errors thrown in event handlers or after an await are not caught by a Boundary.
 event_bus_semantics:
   identity: An event id is <module>.<name>; payload types come from the emitting module's contract.
   delivery: Synchronous, in subscription order, to subscribers in every mounted panel that declared the event in
@@ -2172,6 +2220,16 @@ release_process:
       single broken component failed the whole build. 0.6.0 adds opt-in contained fusion and a selectable type check,
       prints error details and launches processes with argv arrays. Without the new settings the fuse output matches
       0.5.0, so nothing a student runs changes and no announcement is needed.
+  - version: 0.7.0
+    date: 2026-11-30
+    granted_by: the instructor, through the question tool
+    reason: >-
+      The same smoke showed that the default components and shell looked unfinished and that a contained or crashing
+      component could not be told apart from one never built. 0.7.0 restyles every component and the shell from theme
+      tokens, adds Boundary and Failure, the shell_css seam and optional host tokens, and makes a Button with no variant
+      render secondary. No prop, class, attribute, role or accessible name is removed, so every graded check keeps
+      passing. Students see the new look only when the course build moves to this release, announced as a change of
+      look that leaves grading unchanged.
 grokit_panel_shapes:
   status: draft, derived from the Grokit spec's panels and cutouts; Teach compiles and signs these
   panels:

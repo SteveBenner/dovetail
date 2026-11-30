@@ -37,26 +37,41 @@
     border-radius: var(--corner-md);
     border: 1px solid transparent;
     cursor: pointer;
-    transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+    transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease),
+      color var(--motion-fast) var(--motion-ease);
   }
   .dt-icon-button:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus, var(--accent));
     outline-offset: 2px;
   }
   .dt-icon-button--secondary {
-    background: var(--surface-2);
+    background: var(--surface-3);
     color: var(--text);
-    border-color: var(--border-strong);
+    border-color: transparent;
   }
   .dt-icon-button--secondary:hover {
-    background: var(--surface-3);
+    background: color-mix(in srgb, var(--surface-3) 88%, var(--text));
   }
   .dt-icon-button--ghost {
     background: transparent;
     color: var(--text-dim);
   }
   .dt-icon-button--ghost:hover {
-    background: var(--surface-2);
+    background: var(--surface-3);
     color: var(--text);
+  }
+  .dt-icon-button--secondary[aria-pressed='true'],
+  .dt-icon-button--secondary[aria-expanded='true'],
+  .dt-icon-button--ghost[aria-pressed='true'],
+  .dt-icon-button--ghost[aria-expanded='true'] {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+  .dt-icon-button[aria-disabled='true'],
+  .dt-icon-button[aria-disabled='true']:hover {
+    background: var(--surface-3);
+    color: var(--text-dim);
+    border-color: transparent;
+    cursor: not-allowed;
   }
 </style>

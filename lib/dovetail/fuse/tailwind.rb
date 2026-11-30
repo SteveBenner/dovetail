@@ -63,7 +63,7 @@ module Dovetail
         "@source inline(\"#{classes.join(" ")}\");"
       end
 
-      def entry_css(vocabulary, panel_dirs, shell_dir, live: false)
+      def entry_css(vocabulary, panel_dirs, shell_dir, live: false, shell_css: [])
         color_tokens = vocabulary["families"]["color"]["tokens"]
         radius_tokens = vocabulary["families"]["radius"]["tokens"]
         type_tokens = vocabulary["families"]["type"]["tokens"]
@@ -72,6 +72,7 @@ module Dovetail
 
         lines = []
         lines << '@import "tailwindcss";'
+        shell_css.each { |path| lines << "@import \"#{path}\";" }
         panel_dirs.each { |d| lines << "@source \"#{d}\";" }
         lines << "@source \"#{shell_dir}\";"
         lines << safelist_source(vocabulary) if live
@@ -89,6 +90,8 @@ module Dovetail
         shadow_tokens.each { |t| lines << "  --shadow-#{t}: var(--elevation-#{t});" }
         lines << "  --font-sans: var(--family-sans);"
         lines << "  --font-mono: var(--family-mono);"
+        lines << "  --default-font-family: var(--family-sans);"
+        lines << "  --default-mono-font-family: var(--family-mono);"
         lines << "  --ease-theme: var(--motion-ease);"
         lines << "  --default-transition-duration: var(--motion-base);"
         lines << "  --default-transition-timing-function: var(--motion-ease);"

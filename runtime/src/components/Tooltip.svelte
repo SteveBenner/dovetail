@@ -111,13 +111,14 @@
   .dt-tooltip {
     position: fixed;
     transform: translate(-50%, -100%);
-    background: var(--surface-3);
+    background: var(--surface-2);
     color: var(--text);
-    border: 1px solid var(--border-strong);
+    border: none;
     border-radius: var(--corner-sm);
     padding: var(--space-1) var(--space-2);
     font-size: var(--type-xs);
-    box-shadow: var(--elevation-sm);
+    line-height: var(--type-xs-leading);
+    box-shadow: var(--elevation-md);
     max-width: calc(var(--space-1) * 60);
     pointer-events: none;
   }

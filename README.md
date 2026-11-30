@@ -106,6 +106,40 @@ The CLI prints `contained <module> <file> (<stage>): <reason>` to stderr for eac
 
 The runtime stores the registry's `contained` field at boot as a read-only `runtime.contained`, an empty object when the registry has none, and exports `runtime` from `@dovetail/runtime/internal`.
 
+## Boundaries
+
+A panel built from many parts wraps each part in a `Boundary` named by the part's cutout id, so one broken part shows as broken and the rest of the panel keeps working:
+
+```svelte
+<script lang="ts">
+  import { Boundary } from '@dovetail/runtime';
+  import Lookup from './cutouts/Lookup.svelte';
+</script>
+
+<Boundary name="orders.lookup" fallback={{ 'data-cutout': 'orders.lookup' }}>
+  <Lookup />
+</Boundary>
+```
+
+- When contained fusion replaced the part, `runtime.contained` has an entry for its name and the boundary renders a warning `Failure` card instead of the fallback: role `status`, `data-health="contained"`, the stage and the reason the fuse recorded, and no retry.
+- When the part throws while rendering, the boundary renders a danger `Failure` card with Try again: role `alert`, `data-health="crashed"`. In an embed it raises the host event `dovetail-boundary-error` with `{name, message}`, and a development build logs `D-RUN-009`.
+- `fallback`, `crashed` and `contained` are attributes spread onto the card, so a host can keep its own hooks, such as `data-cutout` or `data-state`, on whatever replaces the part.
+- Errors thrown in event handlers or after an `await` are not render errors, and a boundary does not catch them.
+
+`Failure` is exported too, for a host that wants the same card elsewhere: props `name`, `message`, `tone` (`danger` or `warning`), `stage`, `title`, `retry` and `retryLabel`. Below a 400px card width its action moves to its own row.
+
+## Host stylesheet and optional tokens
+
+`shell_css` in `dovetail.yml` names one stylesheet or a list, relative to the application root. `app.css` imports each right after the Tailwind import, for the page build, the embed, contained builds and the dev server. A missing file fails with `D-CON-002`.
+
+```yaml
+shell_css: ui/shell.css
+```
+
+Declare a layer after Tailwind's in the host stylesheet (for example `@layer theme, base, components, utilities, host;`) so its framing beats utility classes. Component styles are unlayered and win over every layer; to adjust a component inside your framing, set its custom properties: `--card-bg`, `--card-border`, `--card-radius`, `--card-padding` and `--table-head-bg`.
+
+A theme may also define ten optional tokens, which the shape checker accepts in `var()`: `--focus`, `--label-transform`, `--label-tracking`, `--label-family`, `--numeric-family`, `--primary-bg`, `--primary-fg`, `--primary-border`, `--primary-bg-hover` and `--primary-fg-hover`. Components fall back to the vocabulary tokens when they are absent, so a theme written for 0.6.0 fuses unchanged. Tailwind's preflight takes its default families from the theme's `family-sans` and `family-mono`.
+
 ## Error details
 
 When `dovetail fuse` fails, the CLI prints `<code> <message>` and then the details: each finding as `<file>:<line>:<column> <rule> <severity> <message>`, and the last 60 lines of the `output` detail.

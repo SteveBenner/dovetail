@@ -26,6 +26,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
+    min-height: calc(var(--space-1) * 6);
     cursor: pointer;
   }
   .dt-checkbox__input {
@@ -44,15 +45,17 @@
     height: calc(var(--space-1) * 4);
     border-radius: var(--corner-sm);
     border: 1px solid var(--border-strong);
-    background: var(--surface);
+    background: var(--surface-2);
     color: var(--accent-contrast);
+    transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
   }
   .dt-checkbox__input:checked + .dt-checkbox__box {
-    background: var(--accent);
-    border-color: var(--accent);
+    background: var(--primary-bg, var(--accent));
+    border-color: var(--primary-border, var(--primary-bg, var(--accent)));
+    color: var(--primary-fg, var(--accent-contrast));
   }
   .dt-checkbox__input:focus-visible + .dt-checkbox__box {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus, var(--accent));
     outline-offset: 2px;
   }
   .dt-checkbox__label {

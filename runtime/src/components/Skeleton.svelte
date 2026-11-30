@@ -32,32 +32,32 @@
     gap: var(--space-2);
   }
   .dt-skeleton__bar {
-    height: var(--space-3);
+    height: calc(var(--space-1) * 3);
     border-radius: var(--corner-sm);
     background: var(--surface-3);
-    animation: dt-skeleton-pulse 1.6s ease-in-out infinite;
+    animation: dt-skeleton-pulse calc(var(--motion-slow) * 5) var(--motion-ease) infinite;
   }
   .dt-skeleton__bar--short {
     width: 60%;
   }
   .dt-skeleton__block {
-    height: calc(var(--space-1) * 24);
+    height: 96px;
     border-radius: var(--corner-md);
     background: var(--surface-3);
-    animation: dt-skeleton-pulse 1.6s ease-in-out infinite;
+    animation: dt-skeleton-pulse calc(var(--motion-slow) * 5) var(--motion-ease) infinite;
   }
   .dt-skeleton__row {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    height: calc(var(--space-1) * 9);
+    height: 28px;
     border-bottom: 1px solid var(--border);
   }
   .dt-skeleton__cell {
-    height: var(--space-3);
+    height: calc(var(--space-1) * 3);
     border-radius: var(--corner-sm);
     background: var(--surface-3);
-    animation: dt-skeleton-pulse 1.6s ease-in-out infinite;
+    animation: dt-skeleton-pulse calc(var(--motion-slow) * 5) var(--motion-ease) infinite;
   }
   @keyframes dt-skeleton-pulse {
     0%, 100% {
