@@ -1,6 +1,7 @@
 export { createPanelApi } from './panel-api.js';
 export { default as LiveHost } from './live/LiveHost.svelte';
 export { loadLive } from './live/loader.js';
+export { runtime } from './shell/state.svelte.js';
 
 export type {
   Decimal,

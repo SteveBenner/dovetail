@@ -1,19 +1,21 @@
 require "json"
 require "fileutils"
+require "open3"
 require_relative "fuse/collisions"
 require_relative "fuse/tailwind"
 require_relative "fuse/registry"
 require_relative "fuse/prefetch"
 require_relative "fuse/bind"
 require_relative "fuse/live"
+require_relative "fuse/contain"
 
 module Dovetail
   class Fuse
-    def self.run(app:, panel_dirs:, verify: false, out: nil, development: false, live: [], embed: false)
-      new(app: app, panel_dirs: panel_dirs, verify: verify, out: out, development: development, live: live, embed: embed).run
+    def self.run(app:, panel_dirs:, verify: false, out: nil, development: false, live: [], embed: false, typecheck: nil, contain: [], fallback_root: nil)
+      new(app: app, panel_dirs: panel_dirs, verify: verify, out: out, development: development, live: live, embed: embed, typecheck: typecheck, contain: contain, fallback_root: fallback_root).run
     end
 
-    def initialize(app:, panel_dirs:, verify: false, out: nil, development: false, live: [], embed: false)
+    def initialize(app:, panel_dirs:, verify: false, out: nil, development: false, live: [], embed: false, typecheck: nil, contain: [], fallback_root: nil)
       @app_dir = File.expand_path(app)
       @config = Dovetail::Config.find(@app_dir) || raise(Dovetail::Error.new("D-CFG-001", "no dovetail.yml found above #{@app_dir}"))
       @panel_dirs = (panel_dirs && !panel_dirs.empty? ? panel_dirs : @config.panels).map { |p| File.expand_path(p) }
@@ -24,6 +26,14 @@ module Dovetail
       @embed = embed || @config.embed
       @live_config = { "enabled" => false, "base" => @config.live_base, "moduleIds" => [], "entries" => [] }
       @report = { "panels" => [], "steps" => {}, "duration_ms" => 0 }
+      contain_globs = (@config.contain_components + Array(contain)).uniq
+      explicit_typecheck = typecheck ? Dovetail::Config.validate_typecheck!(typecheck) : @config.typecheck
+      @typecheck = explicit_typecheck || (contain_globs.empty? ? "strict" : "advisory")
+      @contain = nil
+      unless contain_globs.empty?
+        fallback = fallback_root ? File.expand_path(fallback_root, @config.root) : @config.contain_fallback_root
+        @contain = Dovetail::Fuse::Contain.new(root: @config.root, out: @out, globs: contain_globs, fallback_root: fallback)
+      end
     end
 
     def run
@@ -83,11 +93,26 @@ module Dovetail
         { "ok" => true, "modules" => models.map { |m| m.to_h["module"] } }
       end
 
+      source_dirs = module_dirs.dup
+      if @contain
+        source_dirs.each do |mod, dir|
+          module_dirs[mod] = @contain.stage(mod, dir, File.expand_path(File.join(dir, "..", "contract.rb")))
+        end
+      end
+      build_panels = @panel_dirs.map do |d|
+        mod = source_dirs.key(d)
+        { module: mod, dir: module_dirs[mod] || d }
+      end
+
       checks_step do
         results = {}
         shapes.each do |mod, shape|
           panel_dir = module_dirs[mod]
-          report = Dovetail::Shape.check(panel_dir: panel_dir, shape: shape, profile: @config.rules_profile)
+          report = if @contain
+            @contain.check_panel(mod, shape, @config.rules_profile)
+          else
+            Dovetail::Shape.check(panel_dir: panel_dir, shape: shape, profile: @config.rules_profile)
+          end
           results[mod] = report.to_h
           if report.errors > 0
             raise Dovetail::Error.new("D-FUS-001", "panel #{mod} failed its checks", findings: report.to_h["findings"])
@@ -97,7 +122,9 @@ module Dovetail
       end
 
       type_check_step do
-        if @config.node == false
+        if @typecheck == "off"
+          { "skipped" => "off" }
+        elsif @config.node == false
           { "skipped" => true }
         else
           node_bin = @config.node
@@ -105,6 +132,7 @@ module Dovetail
           if node_bin == false || !File.exist?(svelte_check_bin)
             { "skipped" => true }
           else
+            ensure_node_modules_link
             FileUtils.mkdir_p(File.join(@out, "bind"))
             shapes.keys.each do |mod|
               File.write(File.join(@out, "bind", "#{mod}.ts"), Dovetail::Fuse::Bind.generate(mod))
@@ -128,12 +156,8 @@ module Dovetail
                 "include" => [module_dirs[mod]]
               }
               File.write(File.join(tsconfig_dir, "tsconfig.json"), JSON.pretty_generate(tsconfig) + "\n")
-              out_text = `#{node_bin} #{svelte_check_bin} --tsconfig #{tsconfig_dir}/tsconfig.json 2>&1`
-              ok = $?.success?
-              results[mod] = { "ok" => ok, "output" => out_text }
-              unless ok
-                raise Dovetail::Error.new("D-FUS-001", "type check failed for #{mod}", output: out_text)
-              end
+              tsconfig_path = File.join(tsconfig_dir, "tsconfig.json")
+              results[mod] = type_check_module(mod, node_bin, svelte_check_bin, tsconfig_path)
             end
             results
           end
@@ -212,7 +236,7 @@ module Dovetail
 
         live_files = Dovetail::Fuse::Live.resolve_files(@live_globs, @config.root)
         if live_files.any?
-          live_plan = Dovetail::Fuse::Live.plan(live_files, @config.root, @config.live_base, module_dirs)
+          live_plan = Dovetail::Fuse::Live.plan(live_files, @config.root, @config.live_base, source_dirs)
           live_entries = Dovetail::Fuse::Live.write_entries(live_plan, @out)
           Dovetail::Fuse::Live.write_bind_sources(panel_models.map { |m| m.to_h["module"] }, @out)
           @live_config = {
@@ -223,28 +247,13 @@ module Dovetail
           }
         end
 
-        registry_ts = Dovetail::Fuse::Registry.generate(
-          panels: panel_infos,
-          layout: layout,
-          themes: theme_infos,
-          shell_messages_paths: shell_messages_paths,
-          development: @development
-        )
-        File.write(File.join(@out, "registry.generated.ts"), registry_ts)
-
-        registry_development_ts = Dovetail::Fuse::Registry.generate(
-          panels: panel_infos,
-          layout: layout,
-          themes: theme_infos,
-          shell_messages_paths: shell_messages_paths,
-          development: true
-        )
-        File.write(File.join(@out, "registry.development.generated.ts"), registry_development_ts)
+        @registry_inputs = { panels: panel_infos, layout: layout, themes: theme_infos, shell_messages_paths: shell_messages_paths }
+        write_registries
 
         File.write(File.join(@out, "prefetch.json"), Dovetail::CanonicalJSON.pretty(Dovetail::Fuse::Prefetch.manifest(panel_infos.map { |p| p[:entry] }, layout)))
 
         vocabulary = Dovetail::Tokens.vocabulary
-        css = Dovetail::Fuse::Tailwind.entry_css(vocabulary, @panel_dirs, @config.shell, live: @live_config["enabled"])
+        css = Dovetail::Fuse::Tailwind.entry_css(vocabulary, build_panels.map { |p| p[:dir] }, @config.shell, live: @live_config["enabled"])
         File.write(File.join(@out, "app.css"), css)
 
         embed_generated = []
@@ -255,8 +264,6 @@ module Dovetail
 
         { "generated" => ["registry.generated.ts", "registry.development.generated.ts", "prefetch.json", "app.css"] + panel_models.map { |m| "bind/#{m.to_h["module"]}.ts" } + embed_generated }
       end
-
-      dir_to_module = module_dirs.each_with_object({}) { |(mod, dir), h| h[dir] = mod }
 
       build_step do
         if @config.node == false
@@ -269,12 +276,12 @@ module Dovetail
             root: @config.shell,
             outDir: dist,
             development: false,
-            panels: @panel_dirs.map { |d| { module: dir_to_module[d], dir: d } },
+            panels: build_panels,
             out: @out,
             runtime: File.join(dovetail_root, "runtime"),
             live: @live_config
           }
-          result = run_node_build(build_config, dist)
+          result = run_node_build_contained(build_config, dist, module_dirs)
           if @live_config["enabled"]
             File.write(File.join(dist, ".dovetail-live.json"), JSON.generate("live_base" => @config.live_base, "root" => @config.root))
           end
@@ -283,7 +290,7 @@ module Dovetail
               result["embed"] = { "skipped" => "live components need the application's import map" }
             else
               tag = @config.embed_tag
-              run_node_build(embed_build_config(build_config, File.join(dist, "embed"), false), File.join(dist, "embed"))
+              run_node_build_contained(embed_build_config(build_config, File.join(dist, "embed"), false), File.join(dist, "embed"), module_dirs)
               result["embed"] = { "ok" => true, "path" => File.join(dist, "embed", "#{tag}.js"), "tag" => tag }
             end
           end
@@ -301,18 +308,18 @@ module Dovetail
               root: @config.shell,
               outDir: verify_dist,
               development: true,
-              panels: @panel_dirs.map { |d| { module: dir_to_module[d], dir: d } },
+              panels: build_panels,
               out: @out,
               runtime: File.join(dovetail_root, "runtime"),
               live: @live_config
             }
-            run_node_build(verify_config, verify_dist)
+            run_node_build_contained(verify_config, verify_dist, module_dirs)
             if @live_config["enabled"]
               File.write(File.join(verify_dist, ".dovetail-live.json"), JSON.generate("live_base" => @config.live_base, "root" => @config.root))
             end
             if @embed && !@live_config["enabled"]
               tag = @config.embed_tag
-              run_node_build(embed_build_config(verify_config, File.join(verify_dist, "embed"), true), File.join(verify_dist, "embed"))
+              run_node_build_contained(embed_build_config(verify_config, File.join(verify_dist, "embed"), true), File.join(verify_dist, "embed"), module_dirs)
               File.write(File.join(verify_dist, "embed-host.html"), embed_host_html(tag))
               File.write(File.join(verify_dist, ".dovetail-embed.json"), JSON.generate("tag" => tag))
             end
@@ -427,6 +434,7 @@ module Dovetail
 
     def write_report
       FileUtils.mkdir_p(@out)
+      @report["contained"] = @contain.report if @contain
       File.write(File.join(@out, "fuse-report.json"), Dovetail::CanonicalJSON.pretty(@report))
     end
 
@@ -441,20 +449,133 @@ module Dovetail
       nil
     end
 
+    def launch(argv)
+      output, status = Open3.capture2e(*argv, {})
+      [output, status.success?]
+    rescue SystemCallError => e
+      [e.message, false]
+    end
+
     def run_node_build(build_config, dist)
       FileUtils.mkdir_p(@out)
       ensure_node_modules_link
       config_path = File.join(@out, "build-config-#{object_id}.json")
       File.write(config_path, JSON.generate(build_config))
-      node_bin = @config.node
       script = File.join(dovetail_root, "runtime", "tools", "fuse-build.mjs")
-      output = `#{node_bin} #{script} #{config_path} 2>&1`
-      ok = $?.success?
+      output, ok = launch([@config.node, script, config_path])
       File.delete(config_path) if File.exist?(config_path)
       unless ok
         raise Dovetail::Error.new("D-FUS-004", "build failed", output: output)
       end
       { "ok" => true, "outDir" => dist }
+    end
+
+    def run_node_build_contained(build_config, dist, module_dirs)
+      attempts = 0
+      begin
+        run_node_build(build_config, dist)
+      rescue Dovetail::Error => e
+        raise unless @contain && e.code == "D-FUS-004"
+        output = e.details[:output].to_s
+        failures = @contain.build_failures(output, [Dir.pwd, @config.shell, @out, File.join(@out, "staged")])
+        raise if failures.empty? || attempts >= @contain.total_containable
+        failures.each { |mod, rel| @contain.contain_from_build(mod, rel, output) }
+        attempts += 1
+        write_registries
+        retry
+      end
+    end
+
+    def write_registries
+      contained = @contain ? @contain.contained_map : nil
+      generated_dir = File.join(@out, "generated")
+      File.write(File.join(@out, "registry.generated.ts"), Dovetail::Fuse::Registry.generate(**@registry_inputs, development: @development, contained: contained))
+      File.write(File.join(@out, "registry.development.generated.ts"), Dovetail::Fuse::Registry.generate(**@registry_inputs, development: true, contained: contained))
+      contained_path = File.join(generated_dir, "contained.json")
+      if contained
+        FileUtils.mkdir_p(generated_dir)
+        File.write(contained_path, Dovetail::CanonicalJSON.pretty(contained))
+      elsif File.file?(contained_path)
+        File.delete(contained_path)
+      end
+    end
+
+    def type_check_module(mod, node_bin, svelte_check_bin, tsconfig_path)
+      base = [node_bin, svelte_check_bin, "--tsconfig", tsconfig_path]
+      if @typecheck == "advisory"
+        output, ok = launch(base + ["--output", "machine"])
+        return { "ok" => ok, "findings" => without_abs(type_findings(mod, output, ok)) }
+      end
+      unless @contain
+        output, ok = launch(base)
+        raise Dovetail::Error.new("D-FUS-001", "type check failed for #{mod}", output: output) unless ok
+        return { "ok" => ok, "output" => output }
+      end
+      loop do
+        output, ok = launch(base + ["--output", "machine"])
+        return { "ok" => true, "output" => output } if ok
+        findings = type_findings(mod, output, ok)
+        errors = findings.select { |f| f["severity"] == "error" }
+        by_rel = errors.group_by { |f| staged_rel(mod, f["abs"]) }
+        hit = by_rel.keys.compact & @contain.fixable(mod)
+        if hit.empty?
+          raise Dovetail::Error.new("D-FUS-001", "type check failed for #{mod}", output: output, findings: without_abs(findings))
+        end
+        hit.each do |rel|
+          @contain.contain(mod, rel, stage: "typecheck", findings: without_abs(by_rel[rel]))
+        end
+      end
+    end
+
+    MACHINE_LINE = /\A\d+ (ERROR|WARNING) "((?:[^"\\]|\\.)*)" (\d+):(\d+) "((?:[^"\\]|\\.)*)"\z/
+    MACHINE_START = /\A\d+ START "((?:[^"\\]|\\.)*)"\z/
+
+    def type_findings(mod, output, ok)
+      start = Dir.pwd
+      findings = []
+      output.each_line do |raw|
+        line = raw.chomp
+        if (m = MACHINE_START.match(line))
+          start = json_text(m[1])
+        elsif (m = MACHINE_LINE.match(line))
+          abs = File.expand_path(json_text(m[2]), start)
+          findings << {
+            "file" => display_path(mod, abs),
+            "line" => m[3].to_i,
+            "column" => m[4].to_i,
+            "severity" => m[1].downcase,
+            "message" => @contain ? @contain.scrub(mod, json_text(m[5])) : json_text(m[5]),
+            "abs" => abs
+          }
+        end
+      end
+      if findings.empty? && !ok
+        findings << { "file" => "", "line" => 0, "column" => 0, "severity" => "error", "message" => output.strip, "abs" => "" }
+      end
+      findings
+    end
+
+    def without_abs(findings)
+      findings.map { |f| f.reject { |k, _| k == "abs" } }
+    end
+
+    def json_text(quoted)
+      JSON.parse("\"#{quoted}\"")
+    rescue JSON::ParserError
+      quoted
+    end
+
+    def staged_rel(mod, abs)
+      return nil unless @contain
+      prefix = @contain.staged_dir(mod) + File::SEPARATOR
+      abs.start_with?(prefix) ? abs[prefix.length..-1] : nil
+    end
+
+    def display_path(mod, abs)
+      rel = staged_rel(mod, abs)
+      return @contain.root_relative(mod, rel) if rel
+      prefix = @config.root + File::SEPARATOR
+      abs.start_with?(prefix) ? abs[prefix.length..-1] : abs
     end
   end
 end

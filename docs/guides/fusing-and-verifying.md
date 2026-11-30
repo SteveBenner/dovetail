@@ -15,7 +15,8 @@ fused 3 panels
    and validates them together, so a consumed event must exist in its producer (C001 to C007). A breaking change
    that kept its version is caught against the model the previous fuse left behind.
 2. **Checks.** Runs the shape checker on every panel. Any error stops the fuse with `D-FUS-001` and names the panel.
-3. **Type check.** Runs svelte-check on each panel against its generated types, when Node is available.
+3. **Type check.** Runs svelte-check on each panel against its generated types, when Node is available. The mode is
+   `strict` (the default), `advisory` or `off`; see [Type check mode](#type-check-mode).
 4. **Collisions.** Two panels binding the same shortcut in overlapping scopes, or declaring an overlay with the same
    name, stop the fuse with `D-FUS-002`. Routes cannot collide, because each module's routes live in its own
    namespace (C005), and storage keys are namespaced by module.
@@ -48,6 +49,61 @@ failure can be read afterwards:
   }
 }
 ```
+
+## Type check mode
+
+Set `typecheck` in `dovetail.yml`, or pass `--typecheck` to override it:
+
+- `strict` fails the fuse with `D-FUS-001 type check failed for <module>` when svelte-check reports an error.
+- `advisory` never fails the fuse. The report's `type_check` entry holds `{ok, findings: [{file, line, column,
+  severity, message}]}` for each module, with `file` relative to the application root, and the CLI prints
+  `typecheck advisory <module>: <n> errors in <files>` to stderr for each module with errors.
+- `off` skips the step and records `{ "skipped": "off" }`.
+
+When `contain` is configured and `typecheck` is not set, the mode is `advisory`. Write `off` with or without quotes.
+
+## Contained fusion
+
+By default one component that fails its checks or its build fails the whole fuse. With `contain`, the fuse replaces
+such a component with a known good fallback and fuses the rest:
+
+```yaml
+contain:
+  components:
+    - src/cutouts/*.svelte
+  fallback_root: fallbacks
+```
+
+`components` are globs relative to each panel directory. `fallback_root` is relative to the application root, and the
+fallback of `modules/finance/panel/src/cutouts/Chart.svelte` is
+`fallbacks/modules/finance/panel/src/cutouts/Chart.svelte`. A component without a fallback file cannot be contained.
+`--contain <glob>` (repeatable) merges with `components`, and `--fallback-root <dir>` replaces `fallback_root`.
+
+With contain on, the fuse copies each panel to `<out>/staged/<module>/panel` and its `contract.rb` to
+`<out>/staged/<module>/contract.rb`, and every later step works on the copies. A component is contained when:
+
+- **checks:** the shape checker reports an error in it. An error in a file that is not containable, such as a view the
+  host requires that a component left out, is resolved by bisection: every containable file that differs from its
+  fallback is replaced, then restored one at a time, and only the files whose restoration brings an error back stay
+  contained. If the panel still fails with every fallback in place, the fuse stops with `D-FUS-001`.
+- **build:** a failed node build names it. The fuse builds again, and stops with `D-FUS-004` when a failure names no
+  containable file.
+- **typecheck:** svelte-check reports a type error in it while the mode is `strict`. In `advisory` mode type errors are
+  only reported.
+
+The result is recorded in three places:
+
+- The report gains `contained: [{module, file, stage, reason, findings}]`, with `stage` one of `checks`, `build` and
+  `typecheck` and `reason` one line of at most 240 characters.
+- `<out>/generated/contained.json` is an object keyed by the component's cutout id, the first static `data-cutout`
+  attribute in its fallback file or else its root-relative path. Each value is `{file, stage, reason}`.
+- `registry.generated.ts` and `registry.development.generated.ts` gain a `contained` field with the same object, empty
+  when nothing was contained. Without `contain` neither file changes.
+
+At boot the runtime stores the registry's `contained` as a read-only `runtime.contained`, an empty object when the
+registry has none. `runtime` is exported from `@dovetail/runtime/internal`.
+
+The CLI prints `contained <module> <file> (<stage>): <reason>` to stderr for each contained component and exits 0.
 
 ## Fusing without Node
 

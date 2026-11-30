@@ -22,7 +22,7 @@ module Dovetail
 
         compile <contract.rb>... --out <dir>
         check [<panel_dir>] --shape <file> | <shape.json> [--require-signed] [--public-key <pem>]... [--profile strict|relaxed] [--changed <file>] [--format text|json]
-        fuse --app <shell> [--panels <dir>...] [--out <dir>] [--verify] [--development] [--live <glob>...]
+        fuse --app <shell> [--panels <dir>...] [--out <dir>] [--verify] [--development] [--live <glob>...] [--typecheck strict|advisory|off] [--contain <glob>...] [--fallback-root <dir>]
         verify [<out>]
         contract lint|diff|compat|show <file>...
         brief <shape.json>

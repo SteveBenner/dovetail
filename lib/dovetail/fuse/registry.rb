@@ -29,7 +29,7 @@ module Dovetail
         "{ " + vars_by_locale.map { |locale, var| "#{js_string(locale)}: #{var}" }.join(", ") + " }"
       end
 
-      def generate(panels:, layout:, themes:, shell_messages_paths:, development: false)
+      def generate(panels:, layout:, themes:, shell_messages_paths:, development: false, contained: nil)
         imports = []
         panel_entries = []
         schema_entries = []
@@ -91,6 +91,7 @@ module Dovetail
         out.concat(schema_entries)
         out << "  },"
         out << "  messages: #{messages_object(shell_messages_vars)},"
+        out << "  contained: #{JSON.generate(contained)}," unless contained.nil?
         out << "};"
         out << ""
         out << "export default registry;"

@@ -1,7 +1,7 @@
 ---
 schema: dovetail.spec/v1
 name: dovetail
-version: 0.5.0
+version: 0.6.0
 status: draft
 recorded: '2026-09-26'
 licence: AGPL-3.0, matching Grokit (to be confirmed for the library)
@@ -925,7 +925,9 @@ shape_checker:
   performance: Checking a panel of 40 components in under 1.5 seconds on Ruby 2.6.
   stability: Rule ids never change meaning; a retired rule keeps its id reserved.
 fuse:
-  command: dovetail fuse --app <shell_dir> --panels <dir>... [--verify] [--out <dir>]
+  command: >-
+    dovetail fuse --app <shell_dir> --panels <dir>... [--verify] [--out <dir>] [--typecheck strict|advisory|off]
+    [--contain <glob>...] [--fallback-root <dir>]
   steps:
   - >-
     Load every contract and check C001 to C007 across all of them together (cross-module references, event compatibility).
@@ -933,6 +935,18 @@ fuse:
   - >-
     Type-check each panel against its generated types (svelte-check) when Node is present; otherwise record type_check
     skipped.
+  - >-
+    The type check mode is typecheck in dovetail.yml or --typecheck (strict, advisory or off; strict by default, advisory
+    when contain is configured and typecheck is not set). Advisory records per module {ok, findings: [{file, line,
+    column, severity, message}]} and never fails the fuse; off records {skipped: off}.
+  - >-
+    Contained fusion. With contain {components: [<glob>...], fallback_root: <dir>} in dovetail.yml (--contain GLOB,
+    repeatable, merges; --fallback-root DIR replaces), copy each panel to <out>/staged/<module>/panel and work on the
+    copies. Replace a component that has check errors, that a failed node build names, or (in strict mode) that has
+    type errors, with its fallback <fallback_root>/<root-relative path>; resolve an error in a non-containable file by
+    bisection. Record each in the report's contained list and in <out>/generated/contained.json keyed by cutout id,
+    add a contained field to both generated registry files, and let the runtime store it as runtime.contained,
+    exported from @dovetail/runtime/internal.
   - Detect cross-panel collisions - routes, shortcuts, storage keys, overlay names.
   - >-
     Generate the shell registry (registry.generated.ts) mounting each panel into its slots with its props, error
@@ -962,6 +976,7 @@ fuse:
     - checks per panel
     - collisions
     - type_check
+    - contained (with contain)
     - build
     - verify
     - duration_ms
@@ -2149,6 +2164,14 @@ release_process:
       A panel slice could not add readable wording of its own (a student's A2 panels, 2026-10-23). The cutout message block adds the messages export, a semver minor, during the term.
       Nothing existing changes behaviour. The student announcement names the block, its limits and the en-US
       fallback.
+  - version: 0.6.0
+    date: 2026-11-30
+    granted_by: the instructor, through the question tool
+    reason: >-
+      An integration smoke that fused many independently written panel components into one application found that a
+      single broken component failed the whole build. 0.6.0 adds opt-in contained fusion and a selectable type check,
+      prints error details and launches processes with argv arrays. Without the new settings the fuse output matches
+      0.5.0, so nothing a student runs changes and no announcement is needed.
 grokit_panel_shapes:
   status: draft, derived from the Grokit spec's panels and cutouts; Teach compiles and signs these
   panels:

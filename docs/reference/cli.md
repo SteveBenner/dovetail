@@ -90,6 +90,7 @@ when there are no errors, 1 when there are errors.
 
 ```
 dovetail fuse --app <shell> [--panels <dir>...] [--out <dir>] [--verify] [--development] [--live <glob>...] [--embed]
+              [--typecheck strict|advisory|off] [--contain <glob>...] [--fallback-root <dir>]
 ```
 
 `--app` is the shell directory (or any directory under the application); the nearest `dovetail.yml` above it
@@ -102,15 +103,29 @@ as a custom element for other pages to host, as `embed: true` in `dovetail.yml` 
 [Embedding](../guides/embedding.md). Settings come from the nearest
 `dovetail.yml`; `node: false` there skips the type check and the build.
 
+| Option | Meaning |
+| --- | --- |
+| `--typecheck strict\|advisory\|off` | The type check mode; overrides `typecheck` in `dovetail.yml`. `strict` fails the fuse on a type error, `advisory` records the findings and never fails, `off` skips the step |
+| `--contain <glob>` | A component glob relative to each panel directory, such as `src/cutouts/*.svelte`; repeatable, and merged with `contain.components` in `dovetail.yml` |
+| `--fallback-root <dir>` | The directory of fallback components, relative to the application root; replaces `contain.fallback_root` in `dovetail.yml` |
+
+`dovetail.yml` takes `typecheck: strict | advisory | off` (default `strict`; `advisory` when `contain` is set and
+`typecheck` is not) and `contain: { components: [<glob>...], fallback_root: <dir> }`. An unrecognized `typecheck` value
+is `D-CFG-001`. The CLI prints `typecheck advisory <module>: <n> errors in <files>` for each module with type errors in
+advisory mode, and `contained <module> <file> (<stage>): <reason>` for each contained component, both to stderr, and
+exits 0. When a fuse fails, it prints `<code> <message>`, then each finding as `<file>:<line>:<column> <rule> <severity>
+<message>`, then the last 60 lines of the failure's output. See [Contained fusion](../guides/fusing-and-verifying.md#contained-fusion).
+
 `--out` names the output directory, by default `out` in `dovetail.yml` (`.dovetail`):
 
 | Path | Holds |
 | --- | --- |
 | `<out>/dist` | The production bundle, and nothing else: this is what you deploy |
-| `<out>/fuse-report.json` | Every step: panels, contract versions, checks, collisions, type check, build, verify, duration |
+| `<out>/fuse-report.json` | Every step: panels, contract versions, checks, collisions, type check, build, verify, duration, and with `contain` the contained components |
 | `<out>/verify-build` | The development bundle the verifier drives |
 | `<out>/screenshots` | A screenshot per failed journey |
-| `<out>/generated` | The compiled contracts (`$generated` in panel code) |
+| `<out>/generated` | The compiled contracts (`$generated` in panel code), and with `contain`, `contained.json` |
+| `<out>/staged` | With `contain`, the copy of each panel the fuse works on |
 | `<out>/dist/vendor` | With `live`, the shared Svelte and `@dovetail/runtime` modules named in the import map |
 | `<out>/dist/embed` | With `embed`, `<embed_tag>.js`, the application as one custom element |
 | `<out>/prefetch.json` | For every route, the operations the shell prefetches when it is entered |

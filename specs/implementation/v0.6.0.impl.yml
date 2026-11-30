@@ -1,0 +1,137 @@
+schema: rstack.blueprint/v1
+task: dovetail-0.6.0-contained-fusion
+version: 0.6.0
+intent: >
+  An integration smoke fused applications whose panel components came from many independent authors. Four defects
+  made one bad component take the whole application down. (1) A single component that fails the shape checks or
+  does not compile fails the entire fuse (D-FUS-001 or D-FUS-004), so every other panel is lost. (2) The strict
+  svelte-check step fails the fuse for type errors that do not change what runs: a variable named state beside the
+  $state rune, a local Money type narrower than the generated one, a readonly array assigned to a mutable one. In the
+  smoke, 37 of 62 contributors' components failed it while every one of them rendered and behaved correctly. (3) The
+  CLI prints only "type check failed for <module>" or "panel <module> failed its checks" and drops the file, line and
+  message it already holds. (4) svelte-check and the node build launch through backtick shell strings with
+  interpolated paths. This release adds contained fusion, a selectable type check, CLI error details and argv process
+  launches, and hands the contained parts to the runtime as data. Rendering them (a per-component boundary and a
+  visible notice) is the next release's Boundary and Failure components, designed separately; build no component
+  here. Default behavior without the new settings stays exactly as in 0.5.0. Where this file is silent, stop and
+  report instead of choosing.
+harness: claude-code
+worker: { model: sonnet, effort: medium, definition: coding-worker }
+repository: >-
+  Worktree ~/github/foss/.dovetail-wt/contain (branch feat/contain off origin/main 0.5.0 at 80c1fe5). Dovetail is a
+  PUBLIC repository (GitHub, AGPL-3.0). runtime/node_modules is a symlink to the main checkout's installed modules;
+  never run npm install. Build the runtime with the package's build script (svelte-package) from runtime/.
+
+read_first:
+  - README.md, CHANGELOG.md, specs/dovetail.spec.yml (fuse, check, runtime shell sections), specs/implementation/v0.4.0.impl.yml (style)
+  - lib/dovetail/fuse.rb (run, the contracts, checks, type_check, build and verify steps, run_node_build, dovetail_root)
+  - lib/dovetail/cli/fuse.rb, lib/dovetail/config.rb (node, rules_profile, raw keys), lib/dovetail/errors.rb
+  - lib/dovetail/shape.rb, lib/dovetail/shape/checker.rb, rules.yml, components.yml (the props table the shape checker reads)
+  - runtime/tools/fuse-build.mjs (how panels are bundled and how errors surface)
+  - runtime/src/shell/PanelHost.svelte, FallbackCard.svelte, runtime/src/i18n (tInternal and messages/en-US.json), runtime/src/index.ts, components.ts
+
+constraints:
+  - No comments in any file; only frozen_string_literal magic comments and shebangs survive. No attribution anywhere.
+  - Write no tests and no test fixtures. Verify by running the real CLI on scratch applications.
+  - Run no git write; the primary commits. Delete nothing outside your scratch directory; never rm -r, git clean or find -delete outside it.
+  - >-
+    Public repository: every example, fixture path, message and changelog line is generic. No course, school, student or business names.
+  - Without the new settings, fuse output, exit codes, report keys and messages are byte-for-byte what 0.5.0 produces, except the CLI now also prints error details (item cli_details).
+  - Ruby code keeps Ruby 2.6.10 syntax. Launch every external process with an argv array through Open3 (or Process.spawn with an array), never a backtick or a shell string.
+  - Add no Svelte component and change no component's markup or styles; another branch restyles them in parallel.
+  - American English. No dashes used as punctuation in user-visible text.
+
+scratch: >-
+  <scratchpad>/dovetail-060/
+  Begin every shell command that writes there with `ulimit -f 131072;`.
+
+items:
+  typecheck_mode:
+    files: [lib/dovetail/config.rb, lib/dovetail/fuse.rb, lib/dovetail/cli/fuse.rb]
+    behavior:
+      - New dovetail.yml key `typecheck` with values strict (default), advisory, off; CLI flag `--typecheck MODE` overrides it.
+      - strict is today's behavior (raise D-FUS-001 "type check failed for <module>" with the output).
+      - >-
+        advisory runs svelte-check for every module with `--output machine`, never raises, and records per module `{ok, findings: [{file, line, column, severity, message}]}` in the fuse report under `type_check`, with `file` relative to the application root. The CLI prints one summary line per module with findings, `typecheck advisory <module>: <n> errors in <files>`, to stderr, and exits 0.
+      - >-
+        off skips the step and records `{skipped: "off"}`.
+      - When `contain` is configured and `typecheck` is not set explicitly, the mode is advisory.
+  contain:
+    files: [lib/dovetail/config.rb, lib/dovetail/fuse.rb, lib/dovetail/cli/fuse.rb, new lib/dovetail/fuse/contain.rb]
+    config: >-
+      dovetail.yml key `contain: { components: [<glob>...], fallback_root: <dir> }`; CLI flags `--contain GLOB`
+      (repeatable) and `--fallback-root DIR`. Globs are relative to each panel directory (example: src/cutouts/*.svelte).
+      fallback_root is relative to the application root; the fallback of a component at <root-relative path> is
+      <fallback_root>/<root-relative path>. A containable component without a fallback file cannot be contained.
+    staging: >-
+      With contain on, fuse never reads or writes the source panels during checks and build. It copies each panel
+      directory to <out>/staged/<module>/panel and its contract.rb to <out>/staged/<module>/contract.rb, and every later
+      step uses the staged copies. Without contain, nothing is staged.
+    triggers:
+      checks: >-
+        Error findings in a containable file contain that file. Error findings in a non-containable file of a panel
+        (for example a host finding that a view has no <View> because a component left it out) are resolved by
+        bisection: replace every containable file that differs from its fallback with the fallback; if the panel then
+        checks clean, restore them one at a time and keep contained only those whose restoration brings an error back.
+        If the panel does not check clean with every fallback in place, raise D-FUS-001 as today.
+      build: >-
+        On a failed node build, read the build output for paths of staged files that match a containable glob (Vite and
+        vite-plugin-svelte print the absolute path with line and column). Contain each, and build again. Stop after as
+        many retries as there are containable files; if a failure names no containable file, raise D-FUS-004 as today.
+      typecheck: In strict mode with contain on, files with type errors that match a glob are contained; in advisory they are only reported.
+    containing: >-
+      Copy the fallback over the staged file. Record it in the fuse report as `contained: [{module, file, stage
+      (checks|build|typecheck), reason (one line, at most 240 characters), findings (the check findings or the first
+      error block)}]`, and in <out>/generated/contained.json as an object keyed by the component's cutout id: the value of
+      the first static data-cutout attribute in the fallback file, else the root-relative file path. Each value is
+      `{file, stage, reason}`. When contain is on, registry.generated.ts and registry.development.generated.ts gain a
+      `contained` field holding the same object (empty when nothing was contained); when contain is off both registry
+      files are byte-for-byte as in 0.5.0. The registry type in runtime/src/types.ts gains an optional
+      `contained?: Record<string, { file: string; stage: 'checks' | 'build' | 'typecheck'; reason: string }>`, and the
+      shell stores it at boot as a read-only `runtime.contained` (an empty object when the registry has none), exported
+      from @dovetail/runtime/internal for the next release's boundary to read.
+    cli: >-
+      The CLI prints `contained <module> <file> (<stage>): <reason>` to stderr for each contained file and exits 0 when the fuse otherwise succeeded.
+  cli_details:
+    files: [lib/dovetail/cli/fuse.rb]
+    behavior: >-
+      On any Dovetail::Error the CLI keeps its first line `<code> <message>` and then prints the details: each finding
+      as `<file>:<line>:<column> <rule> <severity> <message>`, and an `output` detail as its last 60 lines. Exit codes
+      are unchanged.
+  argv_launch:
+    files: [lib/dovetail/fuse.rb]
+    behavior: The svelte-check launch and run_node_build use Open3.capture2e with argv arrays; paths holding spaces or quotes work.
+  build_attribution:
+    files: [lib/dovetail/fuse/contain.rb, lib/dovetail/fuse.rb]
+    defect: >-
+      Build-stage containment looks for each staged file's absolute path in the node build output. Rolldown and Vite
+      print a module path in several forms depending on the error and on where the output directory sits: absolute,
+      relative to the process working directory, relative to the Vite root (the shell), or relative to the output
+      directory, sometimes with ../ segments. When the output directory is inside the application root, a component
+      that imports a file that does not exist fails the build with D-FUS-004 and nothing is contained; when it is
+      attributed, the recorded reason carries a mangled path such as ../../../..modules/...
+    behavior: >-
+      Attribute a build failure by resolving every path-like token in the build output (with or without a trailing
+      :line:column) against each of the bases the build used (the process working directory, the Vite root, the output
+      directory and the staged directory) with File.expand_path, and match the result against the staged containable
+      files. Strip ANSI escapes before matching. In the recorded reason and findings, replace every form of a staged
+      path with the component's application-root-relative source path, so no ../ prefix or staged path remains.
+  docs_and_version:
+    files: [README.md, CHANGELOG.md, VERSION, lib/dovetail/version.rb, runtime/package.json, specs/dovetail.spec.yml]
+    behavior: Version 0.6.0 in every version home. README documents typecheck, contain, the report keys, contained.json and runtime.contained. CHANGELOG 0.6.0 names each item.
+
+acceptance:
+  - Build the runtime (svelte-package) and run the runtime package's own check script; both succeed with no new warnings.
+  - On a scratch application copied from templates/ (or a small two-panel app you make in scratch), fuse without the new settings produces the same files and report as Dovetail 0.5.0 run on the same tree (compare `find dist -type f | sort` plus the report keys).
+  - With contain on, a component containing `<Buttonx-y="1">` is contained at the build stage, the fuse exits 0, the report and contained.json name it, and the other components are in the bundle.
+  - With contain on, a component with an unlabelled <TextInput> outside a <Field> (S-HTML-003) is contained at the checks stage.
+  - With contain on, a component that omits a <View> the host requires is isolated by bisection; an unrelated changed component in the same panel stays uncontained.
+  - typecheck advisory on a component that declares `let state = $state('a')` and assigns a string to a branded type exits 0 and lists the findings; strict exits 1 and prints file:line:column lines.
+  - An application whose path holds a space fuses.
+  - >-
+    build_attribution: with --out inside the application root and with --out outside it, a component importing
+    ./does-not-exist.svelte and a component holding <Buttonx-y="1"> are each contained at the build stage, the fuse
+    exits 0, and each reason names the component as modules/<module>/panel/src/... with no ../ segment and no staged
+    path. Repeat one case with the application under /tmp.
+  - With contain on and one contained component, the generated registry holds its entry; the built app loads in headless Chrome (CDP on a port from 9360 to 9369, a static server you start on 127.0.0.1 only) with no console error, the contained component's fallback renders, and the other components render.
+  - Report every command you ran and its exit code, and every acceptance item you could not complete.

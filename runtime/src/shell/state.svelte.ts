@@ -73,6 +73,7 @@ interface EventSubscription {
 
 function createRuntime() {
   let registry = $state<Registry | null>(null);
+  let contained: NonNullable<Registry['contained']> = Object.freeze({});
   let theme = $state<Theme | null>(null);
   let locale = $state('en-US');
   let transport = $state<Transport | null>(null);
@@ -104,7 +105,11 @@ function createRuntime() {
 
   return {
     get registry() { return registry; },
-    set registry(value) { registry = value; },
+    set registry(value) {
+      registry = value;
+      contained = Object.freeze({ ...(value?.contained ?? {}) });
+    },
+    get contained() { return contained; },
     get theme() { return theme; },
     set theme(value) { theme = value; },
     get locale() { return locale; },

@@ -4,6 +4,23 @@ All notable changes to Dovetail are recorded here. The project follows [Semantic
 rule ids are stable, the shape schema changes only with a new schema id, and the runtime's exported API follows
 semver.
 
+## [0.6.0] - 2026-11-30
+
+### Added
+
+- `typecheck_mode`: `dovetail.yml` takes `typecheck: strict | advisory | off`, and `dovetail fuse --typecheck MODE` overrides it. `strict`, the default, is the 0.5.0 behavior. `advisory` runs svelte-check with `--output machine` for every module, never fails the fuse, records `{ok, findings: [{file, line, column, severity, message}]}` per module under `type_check` in the fuse report with `file` relative to the application root, and prints one `typecheck advisory <module>: <n> errors in <files>` line per module with errors to stderr. `off` skips the step and records `{skipped: "off"}`. When `contain` is configured and `typecheck` is not set, the mode is `advisory`.
+- `contain`: contained fusion. `dovetail.yml` takes `contain: { components: [<glob>...], fallback_root: <dir> }`, and `dovetail fuse` takes `--contain GLOB` (repeatable) and `--fallback-root DIR`. Globs are relative to each panel directory. The fallback of a component at a root-relative path is `<fallback_root>/<that path>`, and a component without a fallback file cannot be contained. With contain on, fuse copies each panel to `<out>/staged/<module>/panel` and works only on the copies. A component with an error finding at the checks step, a component named by a failed node build, and (in strict mode) a component with a type error is replaced by its fallback instead of failing the fuse. A panel finding in a file that is not containable, such as a view the host requires that a component left out, is resolved by bisection: every differing containable file is replaced, then restored one at a time, and only those whose restoration brings an error back stay contained. The fuse report gains `contained: [{module, file, stage, reason, findings}]`, `<out>/generated/contained.json` maps each cutout id to `{file, stage, reason}`, and both generated registry files gain a `contained` field. The CLI prints `contained <module> <file> (<stage>): <reason>` to stderr and exits 0. Without the setting, the registry files are unchanged and nothing is staged.
+- `runtime.contained`: the runtime types `Registry.contained` as optional, stores it at boot as a read-only `runtime.contained` (an empty object when the registry has none), and exports `runtime` from `@dovetail/runtime/internal` for a later release's boundary to read. No component renders it yet.
+- `cli_details`: when `dovetail fuse` fails the CLI keeps its first line `<code> <message>` and then prints each finding as `<file>:<line>:<column> <rule> <severity> <message>` and the last 60 lines of an `output` detail. Exit codes are unchanged.
+
+### Changed
+
+- `argv_launch`: svelte-check and the node build launch through `Open3.capture2e` with argument arrays, so a path that holds a space or a quote works.
+
+### Course term exception
+
+- `course_term_rule` allows only patch releases during a term. The instructor granted 0.6.0 an exception on 2026-11-30, recorded under `release_process.course_term_exceptions`. Every addition is opt-in: without the new settings the fuse output matches 0.5.0, so nothing a student runs changes and no announcement is needed.
+
 ## [0.5.0] - 2026-10-28
 
 ### Added

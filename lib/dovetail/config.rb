@@ -14,7 +14,17 @@ module Dovetail
       annotation-xml color-profile font-face font-face-src font-face-uri font-face-format font-face-name missing-glyph
     ].freeze
 
+    TYPECHECK_MODES = %w[strict advisory off].freeze
+
     class << self
+      def validate_typecheck!(value)
+        mode = value.to_s
+        unless TYPECHECK_MODES.include?(mode)
+          raise Dovetail::Error.new("D-CFG-001", "typecheck #{mode} is not one of #{TYPECHECK_MODES.join(", ")}")
+        end
+        mode
+      end
+
       def find(start_dir)
         dir = File.expand_path(start_dir)
         loop do
@@ -120,6 +130,24 @@ module Dovetail
       value
     end
 
+    def typecheck
+      value = @raw["typecheck"]
+      return nil if value.nil?
+      value = "off" if value == false
+      self.class.validate_typecheck!(value)
+    end
+
+    def contain_components
+      section = contain_section
+      Array(section["components"]).map(&:to_s)
+    end
+
+    def contain_fallback_root
+      value = contain_section["fallback_root"]
+      return nil if value.nil?
+      File.expand_path(value.to_s, @root)
+    end
+
     def embed
       @raw["embed"] == true
     end
@@ -139,6 +167,17 @@ module Dovetail
         raise Dovetail::Error.new("D-CFG-001", "embed_tag #{tag} is not a valid custom element name")
       end
       tag
+    end
+
+    private
+
+    def contain_section
+      value = @raw["contain"]
+      return {} if value.nil?
+      unless value.is_a?(Hash)
+        raise Dovetail::Error.new("D-CFG-001", "contain must be a mapping with components and fallback_root")
+      end
+      value
     end
   end
 end

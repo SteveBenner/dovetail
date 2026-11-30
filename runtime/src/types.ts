@@ -123,6 +123,7 @@ export interface Registry {
   readonly panels: readonly RegistryPanel[];
   readonly schemas: Readonly<Record<string, JsonSchema>>;
   readonly messages: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly contained?: Record<string, { file: string; stage: 'checks' | 'build' | 'typecheck'; reason: string }>;
 }
 
 export interface HostOptions {

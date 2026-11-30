@@ -67,6 +67,49 @@ $ dovetail fuse --app ui --verify
 
 [Getting started](docs/guides/getting-started.md) walks through it.
 
+## Type check mode
+
+`dovetail.yml` takes `typecheck: strict | advisory | off`, and `dovetail fuse --typecheck MODE` overrides it.
+
+- `strict` (the default) fails the fuse with `D-FUS-001 type check failed for <module>` when svelte-check reports an error.
+- `advisory` never fails the fuse. The `type_check` entry of `<out>/fuse-report.json` holds `{ok, findings: [{file, line, column, severity, message}]}` for each module, with `file` relative to the application root, and the CLI prints `typecheck advisory <module>: <n> errors in <files>` to stderr for each module with errors.
+- `off` skips the step and records `{skipped: "off"}`.
+
+When `contain` is configured and `typecheck` is not set, the mode is `advisory`.
+
+## Contained fusion
+
+By default one component that fails its checks or its build fails the whole fuse. Contained fusion replaces such a component with a known good fallback and fuses the rest.
+
+```yaml
+contain:
+  components:
+    - src/cutouts/*.svelte
+  fallback_root: fallbacks
+```
+
+`components` are globs relative to each panel directory. `fallback_root` is relative to the application root: the fallback of a component at `modules/finance/panel/src/cutouts/Chart.svelte` is `fallbacks/modules/finance/panel/src/cutouts/Chart.svelte`, and a component without a fallback file cannot be contained. `dovetail fuse --contain GLOB` (repeatable) and `--fallback-root DIR` set the same values from the command line.
+
+With contain on, fuse copies each panel to `<out>/staged/<module>/panel` and its `contract.rb` to `<out>/staged/<module>/contract.rb`, and every later step reads the copies. A component is contained when
+
+- the shape checker reports an error in it (stage `checks`). An error in a file that is not containable, such as a view the host requires that a component left out, is resolved by bisection: every containable file that differs from its fallback is replaced, and then restored one at a time. Only the files whose restoration brings an error back stay contained. If the panel still fails with every fallback in place, the fuse fails with `D-FUS-001` as before.
+- a failed node build names it (stage `build`). Fuse builds again, once for each contained file, and fails with `D-FUS-004` when a failure names no containable file.
+- svelte-check reports a type error in it while the mode is `strict` (stage `typecheck`). In `advisory` mode type errors are only reported.
+
+Contained components are recorded in three places:
+
+- `<out>/fuse-report.json` gains `contained: [{module, file, stage, reason, findings}]`. `reason` is one line of at most 240 characters.
+- `<out>/generated/contained.json` is an object keyed by the component's cutout id, the first static `data-cutout` attribute in its fallback file or else its root-relative path. Each value is `{file, stage, reason}`.
+- `registry.generated.ts` and `registry.development.generated.ts` gain a `contained` field holding the same object, an empty one when nothing was contained. Without contain both files are unchanged.
+
+The CLI prints `contained <module> <file> (<stage>): <reason>` to stderr for each contained file and exits 0 when the fuse otherwise succeeded.
+
+The runtime stores the registry's `contained` field at boot as a read-only `runtime.contained`, an empty object when the registry has none, and exports `runtime` from `@dovetail/runtime/internal`.
+
+## Error details
+
+When `dovetail fuse` fails, the CLI prints `<code> <message>` and then the details: each finding as `<file>:<line>:<column> <rule> <severity> <message>`, and the last 60 lines of the `output` detail.
+
 ## Documentation
 
 Guides:
