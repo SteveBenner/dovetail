@@ -4,6 +4,12 @@ All notable changes to Dovetail are recorded here. The project follows [Semantic
 rule ids are stable, the shape schema changes only with a new schema id, and the runtime's exported API follows
 semver.
 
+## [0.7.5] - 2026-12-07
+
+### Fixed
+
+- The class vocabulary accepts `break-words`, the long-standing Tailwind name for `overflow-wrap: break-word` that Tailwind 4 still generates beside `wrap-break-word`. A part that used it was refused with S-CSS-001 and contained, so the page showed "This part could not be built" in its place; it now builds and wraps long words as written.
+
 ## [0.7.4] - 2026-12-06
 
 ### Fixed
