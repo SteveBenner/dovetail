@@ -4,6 +4,12 @@ All notable changes to Dovetail are recorded here. The project follows [Semantic
 rule ids are stable, the shape schema changes only with a new schema id, and the runtime's exported API follows
 semver.
 
+## [0.7.4] - 2026-12-06
+
+### Fixed
+
+- A mouse pick in a `Select` now takes. The window `pointerdown` handler that closes the list on an outside press also counted a press on an option as outside, so the list unmounted before the option's `click` arrived and the value never changed; only the keyboard could choose. The handler now ignores presses inside the open listbox.
+
 ## [0.7.3] - 2026-11-30
 
 ### Fixed

@@ -24,6 +24,7 @@
   let open = $state(false);
   let active = $state(0);
   let trigger: HTMLButtonElement | undefined = $state();
+  let listbox: HTMLDivElement | undefined = $state();
   let coords = $state({ top: 0, left: 0, width: 0 });
   let typeahead = '';
   let typeaheadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -117,6 +118,7 @@
     role="listbox"
     tabindex="-1"
     class="dt-select-listbox"
+    bind:this={listbox}
     style:top="{coords.top}px"
     style:left="{coords.left}px"
     style:width="{coords.width}px"
@@ -146,7 +148,7 @@
 
 <svelte:window
   onpointerdown={(event) => {
-    if (open && trigger && !trigger.contains(event.target as Node)) closeList();
+    if (open && trigger && !trigger.contains(event.target as Node) && !listbox?.contains(event.target as Node)) closeList();
   }}
 />
 
